@@ -54,7 +54,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             dictionary: "ARUCO_4X4_1000".into(),
-            spin_turns: 1.0,
+            spin_turns: 0.5,
             fullscreen: true,
             resume: true,
             seek_seconds: 10.0,

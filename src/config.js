@@ -6,7 +6,7 @@ export const inTauri = isTauri();
 
 const DEFAULT_SETTINGS = {
   dictionary: "ARUCO_4X4_1000",
-  spinTurns: 1,
+  spinTurns: 0.5,
   fullscreen: true,
   resume: true,
   seekSeconds: 10,

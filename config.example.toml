@@ -7,7 +7,7 @@ movies_dir = "."
 
 [settings]
 dictionary = "ARUCO_4X4_1000"  # same ids as OpenCV DICT_4X4_50/100/250/1000
-spin_turns = 1                 # full turns of the card to start the movie
+spin_turns = 0.5               # card turns to start the movie (the poster always shows one full turn)
 fullscreen = true
 resume = true                  # remember position / episode per movie
 # durations: plain number = seconds, or "90s" / "5m" / "1h"

@@ -199,10 +199,12 @@ export class Selector {
   }
 
   _spin(turns) {
-    const need = Math.max(0.25, this.config.settings.spinTurns || 1);
+    const need = Math.max(0.25, this.config.settings.spinTurns || 0.5);
     const p = Math.min(1, Math.abs(turns) / need);
     this.target.p = p;
-    this.target.rot = (this.mirror ? -1 : 1) * turns * 360;
+    // the poster always shows one full turn by launch time, whatever spin_turns is
+    // (with 0.5 it spins twice as fast as the card)
+    this.target.rot = (this.mirror ? -1 : 1) * (turns / need) * 360;
     const step = Math.floor(p * TICKS_PER_SPIN);
     if (step > this.lastStep) {
       sfx.tick(step);
