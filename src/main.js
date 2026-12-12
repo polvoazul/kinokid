@@ -1,5 +1,5 @@
 import "./styles.css";
-import { loadConfig, log, saveCards, openConfigFolder, setFullscreen, isFullscreen, posterFileSrc, inTauri } from "./config.js";
+import { loadConfig, log, loadSession, saveSession, clearSession, saveCards, openConfigFolder, setFullscreen, isFullscreen, posterFileSrc, inTauri } from "./config.js";
 import { Detector } from "./detector.js";
 import { CardTracker } from "./tracker.js";
 import { Selector } from "./selector.js";
@@ -9,6 +9,7 @@ import { cardsHtml } from "./cards.js";
 import { initFx } from "./fx.js";
 import { unlockAudio } from "./sound.js";
 import { movieColor } from "./posters.js";
+import { sessionFor, today } from "./session.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -25,8 +26,13 @@ let demoIndex = 0;
 const selector = new Selector($("#selector"), { onLaunch: startMovie });
 const player = new Player($("#player"), {
   onStop: (m) => { log("stopped", m.title); goSelector(); },
-  onFinished: (m) => { log("finished", m.title); showEnd(m); },
+  onFinished: (m) => {
+    log("finished", m.title);
+    if (m.session) clearSession(m.id);
+    showEnd(m);
+  },
   onEvent: (...a) => log(...a),
+  onSession: (s) => savePlaying(s.position),
 });
 const theEnd = new TheEnd($("#theend"), { onDone: () => goSelector() });
 
@@ -110,7 +116,15 @@ async function goSelector() {
   } else if (!simulating) await startCamera();
 }
 
-function startMovie(movie) {
+// the playlist session being played, persisted so a relaunch the same day resumes it
+let playing = null; // {date, id, seed, paths, position}
+function savePlaying(position) {
+  if (!playing) return;
+  playing.position = position;
+  saveSession(playing.id, playing);
+}
+
+async function startMovie(movie) {
   log("launch", movie.title, `${movie.fileUrls.length} file(s)`);
   mode = "player";
   simulating = false;
@@ -120,7 +134,14 @@ function startMovie(movie) {
   if (!movie.fileUrls.length) {
     return goSelector().then(() => selector.say(`😕 Nothing to play for “${esc(movie.title)}” yet`, 4000));
   }
-  player.play(movie);
+  playing = null;
+  if (!movie.session) return player.play(movie);
+  const s = sessionFor(movie, await loadSession(movie.id));
+  for (const it of s.items) it.url = movie.fileUrls[movie.files.indexOf(it.path)];
+  playing = { date: today(), id: movie.id, seed: s.seed, paths: s.items.map((it) => it.path), position: s.position };
+  saveSession(movie.id, playing);
+  log("session", movie.title, `${s.items.length} episodes, ${Math.round(s.total / 60)} min`, s.resumed ? `resumed at ${Math.round(s.position)}s` : "new");
+  player.play(movie, s);
 }
 
 function showEnd(movie) {

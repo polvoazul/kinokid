@@ -23,6 +23,8 @@ struct RawConfig {
     settings: Settings,
     #[serde(default)]
     movies: BTreeMap<String, RawMovie>,
+    #[serde(default)]
+    playlists: BTreeMap<String, RawPlaylist>,
 }
 
 /// snake_case in the TOML file, camelCase towards the JS frontend.
@@ -82,6 +84,24 @@ struct RawMovie {
     color: Option<String>,
 }
 
+/// A collection of short episodes: each card show plays a shuffled "session" of
+/// episodes adding up to at least `session` (the episode crossing it is finished).
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawPlaylist {
+    title: String,
+    poster: Option<String>,
+    files: Vec<String>,
+    #[serde(default = "default_session", deserialize_with = "de_duration")]
+    session: f64,
+    emoji: Option<String>,
+    color: Option<String>,
+}
+
+fn default_session() -> f64 {
+    3600.0
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Movie {
@@ -90,6 +110,10 @@ pub struct Movie {
     pub poster: Option<String>,
     pub files: Vec<String>,
     pub shuffle: bool,
+    /// Playlists only: session length in seconds.
+    pub session: Option<f64>,
+    /// Playlists only: duration of each file in `files`, seconds (read from the MP4 header).
+    pub durations: Option<Vec<f64>>,
     pub emoji: Option<String>,
     pub color: Option<String>,
 }
@@ -158,48 +182,79 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
         warnings.push(format!("movies_dir {} does not exist", movies_dir.display()));
     }
 
+    // movies and playlists share one id space: the card's fiducial id
+    let mut entries: Vec<(String, &str, Entry)> = Vec::new();
+    for (key, m) in &raw.movies {
+        entries.push((key.clone(), "movies", Entry::Movie(m)));
+    }
+    for (key, p) in &raw.playlists {
+        entries.push((key.clone(), "playlists", Entry::Playlist(p)));
+    }
+    let mut seen: BTreeMap<u32, String> = BTreeMap::new();
     let mut movies = Vec::new();
-    for (key, m) in raw.movies {
+    for (key, table, e) in entries {
         let Ok(id) = key.trim().parse::<u32>() else {
-            warnings.push(format!("\"{key}\": card ids must be numbers"));
+            warnings.push(format!("[{table}.{key}]: card ids must be numbers"));
             continue;
         };
-        let mut files = Vec::new();
-        let entries = m.file.iter().chain(m.files.iter());
-        for entry in entries {
+        if let Some(prev) = seen.insert(id, format!("[{table}.{key}]")) {
+            return Err(format!("card {id} is used twice: {prev} and [{table}.{key}]"));
+        }
+        let (title, poster, file, files, shuffle, session, emoji, color) = match e {
+            Entry::Movie(m) => (&m.title, &m.poster, &m.file, &m.files, m.shuffle, None, &m.emoji, &m.color),
+            Entry::Playlist(p) => (&p.title, &p.poster, &None, &p.files, true, Some(p.session), &p.emoji, &p.color),
+        };
+        let mut found_files = Vec::new();
+        for entry in file.iter().chain(files.iter()) {
             let p = normalize(&expand(entry, home, &movies_dir));
             if p.is_dir() {
                 let mut found = list_videos(&p);
                 if found.is_empty() {
-                    warnings.push(format!("#{id} {}: no videos in {}", m.title, p.display()));
+                    warnings.push(format!("#{id} {title}: no videos in {}", p.display()));
                 }
-                files.append(&mut found);
+                found_files.append(&mut found);
             } else if p.is_file() {
-                files.push(p);
+                found_files.push(p);
             } else {
-                warnings.push(format!("#{id} {}: not found: {}", m.title, p.display()));
+                warnings.push(format!("#{id} {title}: not found: {}", p.display()));
             }
         }
-        if files.is_empty() {
-            warnings.push(format!("#{id} {}: nothing to play", m.title));
+        // playlists plan sessions by length, so every episode needs a known duration;
+        // one we can't read fails the whole config (for now)
+        let durations = match session {
+            None => None,
+            Some(_) => Some(
+                found_files
+                    .iter()
+                    .map(|f| {
+                        crate::media::mp4_duration(f)
+                            .map_err(|e| format!("#{id} {title}: can't read the duration of {}: {e}", f.display()))
+                    })
+                    .collect::<Result<Vec<f64>, String>>()?,
+            ),
+        };
+        if found_files.is_empty() {
+            warnings.push(format!("#{id} {title}: nothing to play"));
         }
-        let poster = m.poster.as_deref().and_then(|p| {
+        let poster = poster.as_deref().and_then(|p| {
             let pp = normalize(&expand(p, home, &movies_dir));
             if pp.is_file() {
                 Some(pp.to_string_lossy().into_owned())
             } else {
-                warnings.push(format!("#{id} {}: poster not found: {}", m.title, pp.display()));
+                warnings.push(format!("#{id} {title}: poster not found: {}", pp.display()));
                 None
             }
         });
         movies.push(Movie {
             id,
-            title: m.title,
+            title: title.clone(),
             poster,
-            files: files.iter().map(|f| f.to_string_lossy().into_owned()).collect(),
-            shuffle: m.shuffle,
-            emoji: m.emoji,
-            color: m.color,
+            files: found_files.iter().map(|f| f.to_string_lossy().into_owned()).collect(),
+            shuffle,
+            session,
+            durations,
+            emoji: emoji.clone(),
+            color: color.clone(),
         });
     }
     movies.sort_by_key(|m| m.id);
@@ -212,6 +267,11 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
         movies,
         warnings,
     })
+}
+
+enum Entry<'a> {
+    Movie(&'a RawMovie),
+    Playlist(&'a RawPlaylist),
 }
 
 /// Drop `.` components so `movies_dir = "."` gives clean paths (no canonicalize: keeps symlinks).
@@ -407,5 +467,34 @@ files = ["nope.mp4"]
         assert_eq!((s.end_screen_timeout, s.seek_seconds), (300, 30.0));
         assert_eq!(st("end_screen_timeout = 45").unwrap().end_screen_timeout, 45);
         assert!(st("end_screen_timeout = \"5 minutes\"").is_err());
+    }
+
+    #[test]
+    fn playlists_load_and_share_ids_with_movies() {
+        let dir = std::env::temp_dir().join(format!("mc-pl-{}", std::process::id()));
+        fs::create_dir_all(dir.join("tj")).unwrap();
+        for f in ["tj/e1.mp4", "tj/e2.mp4", "m.mp4"] {
+            fs::write(dir.join(f), crate::media::tests::fake_mp4(600, 1200 * 600)).unwrap();
+        }
+        let cfg = dir.join("config.toml");
+        fs::write(&cfg, "[movies.1]\ntitle = \"M\"\nfile = \"m.mp4\"\n\n[playlists.2]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\nsession = \"30m\"\n").unwrap();
+        let c = load(&cfg, Path::new("/h")).unwrap();
+        assert_eq!(c.movies.len(), 2);
+        let pl = c.movies.iter().find(|m| m.id == 2).unwrap();
+        assert_eq!((pl.files.len(), pl.shuffle, pl.session), (2, true, Some(1800.0)));
+        assert_eq!(pl.durations, Some(vec![1200.0, 1200.0]));
+        assert_eq!(c.movies.iter().find(|m| m.id == 1).unwrap().session, None);
+
+        fs::write(&cfg, "[movies.3]\ntitle = \"M\"\nfile = \"m.mp4\"\n\n[playlists.3]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\n").unwrap();
+        let err = load(&cfg, Path::new("/h")).unwrap_err();
+        assert!(err.contains("card 3 is used twice"), "{err}");
+
+        fs::write(&cfg, "[playlists.4]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\n").unwrap();
+        assert_eq!(load(&cfg, Path::new("/h")).unwrap().movies[0].session, Some(3600.0));
+
+        fs::write(dir.join("tj/broken.mp4"), b"not a video").unwrap();
+        let err = load(&cfg, Path::new("/h")).unwrap_err();
+        assert!(err.contains("can't read the duration") && err.contains("broken.mp4"), "{err}");
+        fs::remove_dir_all(&dir).ok();
     }
 }

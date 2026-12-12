@@ -1,4 +1,5 @@
 mod config;
+mod media;
 
 use std::{path::PathBuf, process::Command, sync::Mutex};
 use tauri::{AppHandle, Manager, State};
@@ -76,6 +77,31 @@ fn save_cards(html: String, state: State<AppState>) -> Result<String, String> {
 }
 
 /// UI events, printed to stdout (handy when the window is fullscreen on a TV).
+/// Playlist session state (episode list, seed, position) lives in the OS temp folder: it only
+/// has to survive until later the same day. The UI decides whether a saved one still applies.
+fn session_file(id: u32) -> std::path::PathBuf {
+    std::env::temp_dir().join("movie-cards").join(format!("session-{id}.json"))
+}
+
+#[tauri::command]
+fn load_session(id: u32) -> Option<String> {
+    std::fs::read_to_string(session_file(id)).ok()
+}
+
+#[tauri::command]
+fn save_session(id: u32, state: String) -> Result<(), String> {
+    let p = session_file(id);
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&p, state).map_err(|e| format!("can't write {}: {e}", p.display()))
+}
+
+#[tauri::command]
+fn clear_session(id: u32) {
+    let _ = std::fs::remove_file(session_file(id));
+}
+
 #[tauri::command]
 fn ui_log(msg: String) {
     println!("[ui] {msg}");
@@ -120,7 +146,15 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![load_config, save_cards, open_config_folder, ui_log])
+        .invoke_handler(tauri::generate_handler![
+            load_config,
+            save_cards,
+            open_config_folder,
+            ui_log,
+            load_session,
+            save_session,
+            clear_session
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Movie Cards");
 }

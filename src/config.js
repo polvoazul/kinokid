@@ -76,3 +76,25 @@ export function posterFileSrc(movie) {
   if (!inTauri) return new URL(movie.poster, location.href).href;
   return "file://" + movie.poster.split("/").map(encodeURIComponent).join("/");
 }
+
+// ---- playlist session state (OS temp folder via Rust; localStorage in the browser demo) ----
+
+export async function loadSession(id) {
+  try {
+    const text = inTauri ? await invoke("load_session", { id }) : localStorage.getItem(`mc:session:${id}`);
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(id, state) {
+  const text = JSON.stringify(state);
+  if (inTauri) return invoke("save_session", { id, state: text }).catch(() => {});
+  try { localStorage.setItem(`mc:session:${id}`, text); } catch {}
+}
+
+export function clearSession(id) {
+  if (inTauri) return invoke("clear_session", { id }).catch(() => {});
+  try { localStorage.removeItem(`mc:session:${id}`); } catch {}
+}

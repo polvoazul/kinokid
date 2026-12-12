@@ -2,11 +2,59 @@
   "_note": "Only used when the UI runs in a plain browser (npm run dev). The app reads ~/MovieCards/config.json.",
   "configPath": "(browser demo)",
   "moviesDir": "demo/",
-  "settings": { "fullscreen": false, "endScreenTimeout": 8 },
+  "settings": {
+    "fullscreen": false,
+    "endScreenTimeout": 8
+  },
   "movies": [
-    { "id": 1, "title": "Rainbow Test", "poster": null, "files": ["demo/rainbow.mp4"], "emoji": "🌈", "color": "#ff5fa2" },
-    { "id": 2, "title": "Cartoon Party", "poster": null, "files": ["demo/ep1.mp4", "demo/ep2.mp4"], "emoji": "🐶", "color": "#3bceac" },
-    { "id": 3, "title": "Space Rockets", "poster": null, "files": [], "emoji": "🚀", "color": "#2bb5ff" }
+    {
+      "id": 1,
+      "title": "Rainbow Test",
+      "poster": null,
+      "files": [
+        "demo/rainbow.mp4"
+      ],
+      "emoji": "🌈",
+      "color": "#ff5fa2"
+    },
+    {
+      "id": 2,
+      "title": "Cartoon Party",
+      "poster": null,
+      "files": [
+        "demo/ep1.mp4",
+        "demo/ep2.mp4"
+      ],
+      "emoji": "🐶",
+      "color": "#3bceac"
+    },
+    {
+      "id": 3,
+      "title": "Space Rockets",
+      "poster": null,
+      "files": [],
+      "emoji": "🚀",
+      "color": "#2bb5ff"
+    },
+    {
+      "id": 4,
+      "title": "Episode Mix",
+      "poster": null,
+      "files": [
+        "demo/ep1.mp4",
+        "demo/ep2.mp4",
+        "demo/rainbow.mp4"
+      ],
+      "shuffle": true,
+      "session": 12,
+      "durations": [
+        5,
+        5,
+        8
+      ],
+      "emoji": "🎲",
+      "color": "#ffd23f"
+    }
   ],
   "warnings": []
 }

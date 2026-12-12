@@ -2,8 +2,15 @@
 //
 // Keys: Space pause/play · ↑/↓ volume · ←/→ seek (Shift = ×6) · Esc twice = stop
 //       N / PageDown next · P / PageUp previous · M mute
+//
+// Playlist sessions (see session.js) play as ONE timeline: the progress bar, seek and
+// rewind span all episodes, so you can seek past an episode boundary and back.
 
 import { sfx } from "./sound.js";
+import { confettiRain } from "./fx.js";
+import { itemAt } from "./session.js";
+
+const LAST_EPISODE_BREAK_MS = 8000;
 
 const $ = (sel, root) => root.querySelector(sel);
 const store = {
@@ -30,8 +37,9 @@ function shuffled(arr) {
 }
 
 export class Player {
-  constructor(root, { onStop, onFinished, onEvent }) {
+  constructor(root, { onStop, onFinished, onEvent, onSession }) {
     this.root = root;
+    this.onSession = onSession || (() => {});
     this.onEvent = onEvent || (() => {});
     this.onStop = onStop;
     this.onFinished = onFinished;
@@ -46,6 +54,8 @@ export class Player {
       fill: $("#osd-progress .fill", root),
       time: $("#osd-progress .time", root),
       dots: $("#osd-progress .playlist-dots", root),
+      ticks: $("#osd-progress .ticks", root),
+      lastEp: $("#last-ep", root),
     };
     for (let i = 0; i < 10; i++) this.osd.volBars.append(document.createElement("i"));
     this.settings = {};
@@ -56,6 +66,9 @@ export class Player {
     this.escArmed = 0;
     this.lastSave = 0;
     this.errors = 0;
+    this.session = null; // {items, total} when playing a playlist session
+    this.startAt = 0; // seconds into the item to start at, applied on loadedmetadata
+    this.inBreak = false;
 
     const v = this.video;
     v.volume = store.get("vol", 0.8);
@@ -73,8 +86,21 @@ export class Player {
     this.settings = s;
   }
 
-  play(movie) {
+  /** `session`: {items:[{path,url,duration,offset}], total, position, resumed} for playlists. */
+  play(movie, session = null) {
     this.movie = movie;
+    this.session = session;
+    if (session) {
+      this.items = session.items;
+      this.index = itemAt(session.items, session.position);
+      this.active = true;
+      this.errors = 0;
+      this.root.classList.add("active");
+      this._renderDots();
+      this._load(session.position - session.items[this.index].offset);
+      if (session.resumed && session.position > 15) this._center('⏩<div class="small">Continuing where you stopped</div>', 2200);
+      return;
+    }
     const items = movie.files.map((path, i) => ({ path, url: movie.fileUrls[i] }));
     this.items = movie.shuffle ? shuffled(items) : items;
     this.index = 0;
@@ -99,6 +125,7 @@ export class Player {
   /** @returns {boolean} handled */
   handleKey(e) {
     if (!this.active) return false;
+    if (this.inBreak && !["Escape", "Backspace", "MediaStop"].includes(e.key)) return true;
     const v = this.video;
     const seekBy = (this.settings.seekSeconds || 10) * (e.shiftKey ? 6 : 1);
     switch (e.key) {
@@ -146,19 +173,60 @@ export class Player {
 
   // ---- internals -------------------------------------------------------------
 
-  _load() {
+  _load(startAt = 0) {
     const item = this.items[this.index];
     const v = this.video;
+    this.startAt = startAt;
     v.src = item.url;
     v.load();
     v.play().catch(() => {});
     const multi = this.items.length > 1;
     this._title(multi ? `${this.movie.title} <span>${this.index + 1}/${this.items.length}</span>` : this.movie.title);
     this._renderDots();
-    if (this.settings.resume && !this.movie.shuffle) store.set(`idx:${this.movie.id}`, this.index);
+    if (this.settings.resume && !this.movie.shuffle && !this.session) store.set(`idx:${this.movie.id}`, this.index);
+  }
+
+  /** Global position in the session timeline (seconds). */
+  _global() {
+    const it = this.items[this.index];
+    return (it ? it.offset : 0) + (this.video.currentTime || 0);
+  }
+
+  /** Go to global time t: same episode = plain seek, otherwise load that episode there. */
+  _seekGlobal(t) {
+    const s = this.session;
+    t = Math.min(Math.max(0, t), Math.max(0, s.total - 0.5));
+    const i = itemAt(s.items, t);
+    if (i === this.index && isFinite(this.video.duration)) this.video.currentTime = t - s.items[i].offset;
+    else {
+      this.index = i;
+      this._load(t - s.items[i].offset);
+    }
+  }
+
+  /** Fun 8 s card before the last episode of a session, then play it. */
+  _lastEpisodeBreak(then) {
+    const el = this.osd.lastEp;
+    this.inBreak = true;
+    this.video.pause();
+    el.classList.add("show");
+    sfx.fanfare();
+    confettiRain(120);
+    this.onEvent("last episode");
+    clearTimeout(this._breakT);
+    this._breakT = setTimeout(() => {
+      this.inBreak = false;
+      el.classList.remove("show");
+      if (this.active) then();
+    }, LAST_EPISODE_BREAK_MS);
   }
 
   _resumePosition() {
+    if (this.session) {
+      if (this.startAt > 0) this.video.currentTime = this.startAt;
+      this.startAt = 0;
+      return;
+    }
     if (!this.settings.resume) return;
     const item = this.items[this.index];
     const pos = store.get(`pos:${item.path}`, 0);
@@ -170,7 +238,15 @@ export class Player {
   }
 
   _savePosition(force = false) {
-    if (!this.active || !this.settings.resume) return;
+    if (!this.active) return;
+    if (this.session) {
+      const now = Date.now();
+      if (!force && now - this.lastSave < 4000) return;
+      this.lastSave = now;
+      this.onSession({ index: this.index, position: this._global() });
+      return;
+    }
+    if (!this.settings.resume) return;
     const now = Date.now();
     if (!force && now - this.lastSave < 4000) return;
     this.lastSave = now;
@@ -185,6 +261,14 @@ export class Player {
 
   _ended() {
     const item = this.items[this.index];
+    if (this.session) {
+      const next = this.index + 1;
+      if (next >= this.items.length) return this._finished();
+      const go = () => { this.index = next; this._load(); };
+      if (next === this.items.length - 1) this._lastEpisodeBreak(go);
+      else go();
+      return;
+    }
     if (item) store.del(`pos:${item.path}`);
     if (this.index + 1 < this.items.length) {
       this.index++;
@@ -217,6 +301,12 @@ export class Player {
   _jump(delta) {
     const n = this.index + delta;
     if (n < 0 || n >= this.items.length) { sfx.blip(false); return; }
+    if (this.session) {
+      const go = () => this._seekGlobal(this.items[n].offset);
+      if (delta > 0 && n === this.items.length - 1) this._lastEpisodeBreak(go);
+      else go();
+      return;
+    }
     this._savePosition(true);
     this.index = n;
     this._load();
@@ -224,8 +314,11 @@ export class Player {
 
   _seek(delta) {
     const v = this.video;
-    if (!isFinite(v.duration)) return;
-    v.currentTime = Math.min(Math.max(0, v.currentTime + delta), Math.max(0, v.duration - 0.5));
+    if (this.session) this._seekGlobal(this._global() + delta);
+    else {
+      if (!isFinite(v.duration)) return;
+      v.currentTime = Math.min(Math.max(0, v.currentTime + delta), Math.max(0, v.duration - 0.5));
+    }
     const secs = Math.abs(delta);
     this._center(`${delta > 0 ? "⏩" : "⏪"}<div class="small">${secs >= 60 ? secs / 60 + " min" : secs + " s"}</div>`, 900);
     this._progress(1800);
@@ -274,6 +367,12 @@ export class Player {
 
   _updateProgress() {
     const v = this.video;
+    if (this.session) {
+      const g = this._global(), total = this.session.total;
+      this.osd.fill.style.width = `${((g / total) * 100).toFixed(2)}%`;
+      this.osd.time.textContent = `${fmt(g)} / ${fmt(total)}`;
+      return;
+    }
     const p = isFinite(v.duration) && v.duration ? v.currentTime / v.duration : 0;
     this.osd.fill.style.width = `${(p * 100).toFixed(2)}%`;
     this.osd.time.textContent = `${fmt(v.currentTime)} / ${fmt(v.duration)}`;
@@ -282,6 +381,14 @@ export class Player {
   _renderDots() {
     const d = this.osd.dots;
     d.replaceChildren();
+    // sessions: episode boundaries as ticks on the one long bar
+    this.osd.ticks.replaceChildren(
+      ...(this.session ? this.items.slice(1) : []).map((it) => {
+        const t = document.createElement("i");
+        t.style.left = `${(it.offset / this.session.total) * 100}%`;
+        return t;
+      }),
+    );
     if (this.items.length < 2 || this.items.length > 40) return;
     this.items.forEach((_, i) => {
       const dot = document.createElement("i");
@@ -293,6 +400,9 @@ export class Player {
 
   _teardown() {
     this.active = false;
+    this.inBreak = false;
+    clearTimeout(this._breakT);
+    this.osd.lastEp.classList.remove("show");
     const v = this.video;
     v.pause();
     v.removeAttribute("src");
