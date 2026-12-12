@@ -14,6 +14,7 @@ seek_seconds = 10
 end_screen_seconds = 20        # 0 = stay on "The End" until a key is pressed
 countdown = true
 mirror_camera = true
+clean_up_frames = false        # true = extra image cleanup for hand-drawn cards
 
 [movies.1]
 title = "My First Movie"

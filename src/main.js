@@ -64,6 +64,7 @@ async function initDetector() {
   detector?.worker?.terminate();
   detector = new Detector({
     dictionary: config.settings.dictionary,
+    cleanUp: config.settings.cleanUpFrames,
     onMarkers,
     onError: (e) => console.error(e),
   });

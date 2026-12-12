@@ -4,8 +4,9 @@
 const MAX_FPS = 20;
 
 export class Detector {
-  constructor({ dictionary = "ARUCO_4X4_1000", detectWidth = 640, onMarkers, onError } = {}) {
+  constructor({ dictionary = "ARUCO_4X4_1000", detectWidth = 640, cleanUp = false, onMarkers, onError } = {}) {
     this.dictionary = dictionary;
+    this.cleanUp = cleanUp; // run public/sanitize.js on frames before detection
     this.detectWidth = detectWidth;
     this.onMarkers = onMarkers || (() => {});
     this.onError = onError || ((e) => console.error(e));
@@ -31,7 +32,7 @@ export class Detector {
         else if (m.type === "svg" && this._svgResolve) this._svgResolve(m.svgs);
       };
       this.worker.onerror = (e) => reject(new Error(e.message || "detector worker failed"));
-      this.worker.postMessage({ type: "init", dictionary: this.dictionary });
+      this.worker.postMessage({ type: "init", dictionary: this.dictionary, cleanUp: this.cleanUp });
     });
   }
 

@@ -41,6 +41,9 @@ pub struct Settings {
     pub end_screen_seconds: u32,
     pub countdown: bool,
     pub mirror_camera: bool,
+    /// Binarise camera frames before detection (public/sanitize.js). Helps hand-drawn
+    /// cards; printed cards read fine either way.
+    pub clean_up_frames: bool,
 }
 
 impl Default for Settings {
@@ -54,6 +57,7 @@ impl Default for Settings {
             end_screen_seconds: 20,
             countdown: true,
             mirror_camera: true,
+            clean_up_frames: false,
         }
     }
 }

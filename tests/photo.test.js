@@ -2,8 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import jpeg from "jpeg-js";
+import { Sanitize } from "./load-sanitize.js";
 
 const require = createRequire(import.meta.url);
 const { AR } = require("js-aruco2");
@@ -29,15 +30,26 @@ function downscale(img, width) {
   return { width, height, data: out };
 }
 
-function detectIds(file) {
-  const raw = jpeg.decode(readFileSync(new URL(`fixtures/${file}`, import.meta.url)), {
-    useTArray: true,
-    maxMemoryUsageInMB: 1024,
-  });
+function detectIds(url, { cleanUp }) {
+  const raw = jpeg.decode(readFileSync(url), { useTArray: true, maxMemoryUsageInMB: 1024 });
+  let img = downscale(raw, DETECT_WIDTH);
+  if (cleanUp) img = Sanitize.clean(img);
   const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000" });
-  return det.detect(downscale(raw, DETECT_WIDTH)).map((m) => m.id);
+  return det.detect(img).map((m) => m.id);
 }
 
-test("reads id 1 from a hand-drawn card (marker on yellow sticky note)", () => {
-  assert.deepEqual(detectIds("hand-drawn-id1.jpg"), [1]);
-});
+// Same card: the versioned photo has the face scribbled out; the originals live in the
+// gitignored demo/ folder, so those only run where they exist.
+const PHOTOS = [
+  ["redacted fixture", new URL("fixtures/hand-drawn-id1.jpg", import.meta.url)],
+  ["redacted fixture, repainted darker", new URL("fixtures/hand-drawn-id1-darker.jpg", import.meta.url)],
+  ["original (demo/fiducial.jpg)", new URL("../demo/fiducial.jpg", import.meta.url)],
+  ["repainted darker (demo/fiducial2.jpg)", new URL("../demo/fiducial2.jpg", import.meta.url)],
+  ["black pen outline (demo/fid3.jpg)", new URL("../demo/fid3.jpg", import.meta.url)],
+];
+
+for (const [name, url] of PHOTOS) {
+  test(`hand-drawn card on yellow sticky note reads as id 1 with clean-up: ${name}`, { skip: !existsSync(url) && "not present" }, () => {
+    assert.deepEqual(detectIds(url, { cleanUp: true }), [1]);
+  });
+}

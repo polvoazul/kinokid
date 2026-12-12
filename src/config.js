@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
   endScreenSeconds: 20,
   countdown: true,
   mirrorCamera: true,
+  cleanUpFrames: false,
 };
 
 const toUrl = (p) => (inTauri ? convertFileSrc(p) : p);
