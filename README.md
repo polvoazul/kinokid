@@ -25,7 +25,7 @@ movies_dir = "."              # base for relative paths (default: the config's f
 [settings]
 spin_turns = 0.5
 fullscreen = true
-end_screen_seconds = 20
+end_screen_timeout = 20
 
 [movies.1]                    # card id = ArUco marker id
 title = "Toy Robots"
@@ -48,7 +48,7 @@ emoji = "🐶"
 | `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_1000`, the same ids as OpenCV `DICT_4X4_50/100/250/1000`. |
 | `settings.spin_turns` | Card turns needed to launch (default `0.5`). The poster animation always does one full turn. |
 | `settings.resume` | Remember position and episode per movie (default `true`) |
-| `settings.end_screen_seconds` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
+| `settings.end_screen_timeout` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
 | `settings.end_screen_password` | Typed on "The End" to leave early. Silent: nothing on screen shows the keys. Default `pass`. |
 | `settings.seek_seconds` | Arrow-key seek step; same duration format. |
 | `settings.countdown`, `mirror_camera`, `fullscreen` | Self-explanatory |

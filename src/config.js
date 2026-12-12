@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS = {
   fullscreen: true,
   resume: true,
   seekSeconds: 10,
-  endScreenSeconds: 20,
+  endScreenTimeout: 20,
   countdown: true,
   mirrorCamera: true,
   cleanUpFrames: false,

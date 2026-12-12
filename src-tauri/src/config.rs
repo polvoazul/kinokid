@@ -40,7 +40,7 @@ pub struct Settings {
     pub seek_seconds: f64,
     /// 0 = stay on "The End" until a key is pressed.
     #[serde(deserialize_with = "de_duration_u32")]
-    pub end_screen_seconds: u32,
+    pub end_screen_timeout: u32,
     /// Typed (silently) on "The End" to go back to the card screen before the timeout.
     pub end_screen_password: String,
     pub countdown: bool,
@@ -58,7 +58,7 @@ impl Default for Settings {
             fullscreen: true,
             resume: true,
             seek_seconds: 10.0,
-            end_screen_seconds: 20,
+            end_screen_timeout: 20,
             end_screen_password: "pass".into(),
             countdown: true,
             mirror_camera: true,
@@ -345,7 +345,7 @@ mod tests {
             dir.join("config.toml"),
             r#"
 [settings]
-end_screen_seconds = 0
+end_screen_timeout = 0
 
 [movies.1]
 title = "A"
@@ -372,7 +372,7 @@ files = ["nope.mp4"]
         assert!(c.movies[2].files.is_empty());
         assert_eq!(c.warnings.len(), 3, "{:?}", c.warnings); // bad id, not found, nothing to play
         assert_eq!(c.settings.dictionary, "ARUCO_4X4_1000");
-        assert_eq!(c.settings.end_screen_seconds, 0);
+        assert_eq!(c.settings.end_screen_timeout, 0);
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -380,7 +380,7 @@ files = ["nope.mp4"]
     fn example_config_parses() {
         let raw: RawConfig = toml::from_str(EXAMPLE_CONFIG).unwrap();
         assert_eq!(raw.movies.len(), 2);
-        assert_eq!(raw.settings.end_screen_seconds, 20);
+        assert_eq!(raw.settings.end_screen_timeout, 20);
     }
 
     #[test]
@@ -392,7 +392,7 @@ files = ["nope.mp4"]
     #[test]
     fn settings_reach_js_as_camel_case() {
         let v = serde_json::to_value(Settings::default()).unwrap();
-        assert!(v.get("endScreenSeconds").is_some() && v.get("mirrorCamera").is_some());
+        assert!(v.get("endScreenTimeout").is_some() && v.get("mirrorCamera").is_some());
     }
 
     #[test]
@@ -403,9 +403,9 @@ files = ["nope.mp4"]
         assert_eq!(parse_duration("1.5h").unwrap(), 5400.0);
         assert!(parse_duration("5x").is_err() && parse_duration("m").is_err() && parse_duration("-1").is_err());
         let st = |t: &str| toml::from_str::<RawConfig>(&format!("[settings]\n{t}")).map(|r| r.settings);
-        let s = st("end_screen_seconds = \"5m\"\nseek_seconds = \"30s\"").unwrap();
-        assert_eq!((s.end_screen_seconds, s.seek_seconds), (300, 30.0));
-        assert_eq!(st("end_screen_seconds = 45").unwrap().end_screen_seconds, 45);
-        assert!(st("end_screen_seconds = \"5 minutes\"").is_err());
+        let s = st("end_screen_timeout = \"5m\"\nseek_seconds = \"30s\"").unwrap();
+        assert_eq!((s.end_screen_timeout, s.seek_seconds), (300, 30.0));
+        assert_eq!(st("end_screen_timeout = 45").unwrap().end_screen_timeout, 45);
+        assert!(st("end_screen_timeout = \"5 minutes\"").is_err());
     }
 }

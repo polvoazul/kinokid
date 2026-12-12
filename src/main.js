@@ -126,7 +126,7 @@ function startMovie(movie) {
 function showEnd(movie) {
   mode = "end";
   endTyped = "";
-  theEnd.show(movie, config.settings.endScreenSeconds, player.video.muted ? 0 : player.video.volume);
+  theEnd.show(movie, config.settings.endScreenTimeout, player.video.muted ? 0 : player.video.volume);
 }
 
 /** Pretend a card is held up and spun (no camera or printed card needed). */

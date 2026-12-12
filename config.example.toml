@@ -12,7 +12,7 @@ fullscreen = true
 resume = true                  # remember position / episode per movie
 # durations: plain number = seconds, or "90s" / "5m" / "1h"
 seek_seconds = 10
-end_screen_seconds = 20        # 0 = stay on "The End" until the password is typed
+end_screen_timeout = 20        # 0 = stay on "The End" until the password is typed
 end_screen_password = "pass"   # type it on "The End" to leave early (no on-screen feedback)
 countdown = true
 mirror_camera = true

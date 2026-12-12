@@ -30,7 +30,7 @@ if [ $# -ge 1 ]; then
   cat > "$D/config.toml" <<'TOML'
 [settings]
 fullscreen = false
-end_screen_seconds = 8
+end_screen_timeout = 8
 
 [movies.1]
 title = "Rainbow Test"
