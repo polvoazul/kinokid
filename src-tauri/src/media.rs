@@ -29,6 +29,64 @@ pub fn mp4_duration(path: &Path) -> Result<f64, String> {
     Ok(duration / timescale)
 }
 
+/// File offsets of every `hev1` sample-entry tag (moov/trak/mdia/minf/stbl/stsd).
+///
+/// Apple's players refuse HEVC tagged `hev1` but play the same stream tagged `hvc1`;
+/// the parameter sets are in the `hvcC` box either way, so swapping those 4 bytes
+/// while serving the file is enough (see `patch_tags`). Empty for anything else.
+pub fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
+    let mut f = File::open(path).map_err(|e| format!("can't open: {e}"))?;
+    let len = f.metadata().map_err(|e| e.to_string())?.len();
+    let Some(moov) = find_box(&mut f, 0, len, b"moov")? else { return Ok(vec![]) };
+    let mut out = vec![];
+    for trak in children(&mut f, moov.0, moov.1, b"trak")? {
+        let Some(mdia) = find_box(&mut f, trak.0, trak.1, b"mdia")? else { continue };
+        let Some(minf) = find_box(&mut f, mdia.0, mdia.1, b"minf")? else { continue };
+        let Some(stbl) = find_box(&mut f, minf.0, minf.1, b"stbl")? else { continue };
+        let Some(stsd) = find_box(&mut f, stbl.0, stbl.1, b"stsd")? else { continue };
+        // stsd payload: version/flags(4) entry_count(4), then sample entries (size, type, ...)
+        let mut pos = stsd.0 + 8;
+        while pos + 8 <= stsd.1 {
+            f.seek(SeekFrom::Start(pos)).map_err(|e| e.to_string())?;
+            let mut h = [0u8; 8];
+            f.read_exact(&mut h).map_err(|e| e.to_string())?;
+            let size = u32::from_be_bytes(h[0..4].try_into().unwrap()) as u64;
+            if &h[4..8] == b"hev1" {
+                out.push(pos + 4);
+            }
+            if size < 8 {
+                break;
+            }
+            pos += size;
+        }
+    }
+    Ok(out)
+}
+
+/// Rewrites any `hev1` tag that falls inside `buf` (which holds the file from `buf_start`) to `hvc1`,
+/// including a tag cut off at either edge of the buffer.
+pub fn patch_tags(buf: &mut [u8], buf_start: u64, tags: &[u64]) {
+    for &tag in tags {
+        for (i, &b) in b"hvc1".iter().enumerate() {
+            let at = tag + i as u64;
+            if at >= buf_start && at < buf_start + buf.len() as u64 {
+                buf[(at - buf_start) as usize] = b;
+            }
+        }
+    }
+}
+
+/// All child boxes of `kind` within [start, end).
+fn children(f: &mut File, start: u64, end: u64, kind: &[u8; 4]) -> Result<Vec<(u64, u64)>, String> {
+    let mut out = vec![];
+    let mut pos = start;
+    while let Some(b) = find_box(f, pos, end, kind)? {
+        out.push(b);
+        pos = b.1;
+    }
+    Ok(out)
+}
+
 /// Finds a child box of `kind` within [start, end): returns (payload start, payload end).
 fn find_box(f: &mut File, start: u64, end: u64, kind: &[u8; 4]) -> Result<Option<(u64, u64)>, String> {
     let mut pos = start;
@@ -106,6 +164,65 @@ pub mod tests {
     fn rejects_non_mp4() {
         let p = write("c.mp4", b"definitely not a video file");
         assert!(mp4_duration(&p).is_err());
+    }
+
+    /// moov with a sound trak (mp4a) and a video trak tagged `tag`.
+    fn fake_av(tag: &[u8; 4]) -> Vec<u8> {
+        let trak = |entry: &[u8; 4]| {
+            let mut stsd = vec![0u8, 0, 0, 0, 0, 0, 0, 1];
+            stsd.extend(mp4_box(entry, &[0u8; 30]));
+            mp4_box(b"trak", &mp4_box(b"mdia", &mp4_box(b"minf", &mp4_box(b"stbl", &mp4_box(b"stsd", &stsd)))))
+        };
+        let mut moov = mp4_box(b"mvhd", &[0u8; 100]);
+        moov.extend(trak(b"mp4a"));
+        moov.extend(trak(tag));
+        let mut f = mp4_box(b"ftyp", b"isomiso2");
+        f.extend(mp4_box(b"moov", &moov));
+        f.extend(mp4_box(b"mdat", &vec![7u8; 3000]));
+        f
+    }
+
+    #[test]
+    fn finds_hev1_tags_and_patches_them_across_chunk_edges() {
+        let bytes = fake_av(b"hev1");
+        let p = write("hev1.mp4", &bytes);
+        let tags = hev1_tag_offsets(&p).unwrap();
+        assert_eq!(tags.len(), 1);
+        let at = tags[0] as usize;
+        assert_eq!(&bytes[at..at + 4], b"hev1");
+        // whole file, then a range that cuts the tag in half, then one that misses it
+        let mut all = bytes.clone();
+        patch_tags(&mut all, 0, &tags);
+        assert_eq!(&all[at..at + 4], b"hvc1");
+        assert_eq!(all.iter().zip(&bytes).filter(|(a, b)| a != b).count(), 2, "only e→v, 1→c change");
+        let mut half = bytes[at + 2..at + 10].to_vec();
+        patch_tags(&mut half, (at + 2) as u64, &tags);
+        assert_eq!(&half[..2], b"c1");
+        let mut miss = bytes[..at].to_vec();
+        patch_tags(&mut miss, 0, &tags);
+        assert_eq!(miss, bytes[..at]);
+    }
+
+    #[test]
+    fn leaves_other_files_alone() {
+        assert!(hev1_tag_offsets(&write("hvc1.mp4", &fake_av(b"hvc1"))).unwrap().is_empty());
+        assert!(hev1_tag_offsets(&write("avc1.mp4", &fake_av(b"avc1"))).unwrap().is_empty());
+        assert!(hev1_tag_offsets(&write("junk.mp4", b"not a video at all")).unwrap_or_default().is_empty());
+    }
+
+    /// MC_HEV1_FILE=/path/to/a/hev1/movie.mp4 npm run test:rust — checks a real download
+    #[test]
+    fn finds_hev1_in_a_real_file_if_given() {
+        let Ok(p) = std::env::var("MC_HEV1_FILE") else { return };
+        let tags = hev1_tag_offsets(Path::new(&p)).unwrap();
+        assert!(!tags.is_empty(), "no hev1 tag found in {p}");
+        let mut f = File::open(&p).unwrap();
+        for t in tags {
+            let mut b = [0u8; 4];
+            f.seek(SeekFrom::Start(t)).unwrap();
+            f.read_exact(&mut b).unwrap();
+            assert_eq!(&b, b"hev1");
+        }
     }
 
     #[test]

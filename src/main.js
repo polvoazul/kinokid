@@ -228,7 +228,7 @@ function renderPanel() {
     <p class="note"></p>
     <details><summary>Keys</summary>
       <p><b>Picking:</b> show a card, spin it once · or type the card number + Enter</p>
-      <p><b>Movie:</b> Space pause · ↑/↓ volume · ←/→ seek (Shift = 1 min) · N/P next/previous · M mute · Esc twice = stop</p>
+      <p><b>Movie:</b> Space pause · ↑/↓ volume · ←/→ seek (Shift = 1 min) · M mute · Esc twice = stop</p>
     </details>`;
 }
 

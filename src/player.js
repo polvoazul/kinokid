@@ -1,7 +1,6 @@
 // Full-screen <video> player with kid-sized on-screen feedback.
 //
-// Keys: Space pause/play · ↑/↓ volume · ←/→ seek (Shift = ×6) · Esc twice = stop
-//       N / PageDown next · P / PageUp previous · M mute
+// Keys: Space pause/play · ↑/↓ volume · ←/→ seek (Shift = ×6) · M mute · Esc twice = stop
 //
 // Playlist sessions (see session.js) play as ONE timeline: the progress bar, seek and
 // rewind span all episodes, so you can seek past an episode boundary and back.
@@ -10,7 +9,8 @@ import { sfx } from "./sound.js";
 import { confettiRain } from "./fx.js";
 import { itemAt } from "./session.js";
 
-const LAST_EPISODE_BREAK_MS = 8000;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const LAST_EPISODE_BREAK_MS = 6000;
 
 const $ = (sel, root) => root.querySelector(sel);
 const store = {
@@ -151,16 +151,6 @@ export class Player {
       case "ArrowLeft":
         this._seek(-seekBy);
         return true;
-      case "n":
-      case "PageDown":
-      case "MediaTrackNext":
-        this._jump(+1);
-        return true;
-      case "p":
-      case "PageUp":
-      case "MediaTrackPrevious":
-        this._jump(-1);
-        return true;
       case "Escape":
       case "Backspace":
       case "MediaStop":
@@ -182,7 +172,8 @@ export class Player {
     v.load();
     v.play().catch(() => {});
     const multi = this.items.length > 1;
-    this._title(multi ? `${this.movie.title} <span>${this.index + 1}/${this.items.length}</span>` : this.movie.title);
+    const file = esc(item.path.split(/[\\/]/).pop());
+    this._title(multi ? `${esc(this.movie.title)} <span>${this.index + 1}/${this.items.length}</span><div class="file">${file}</div>` : esc(this.movie.title));
     this._renderDots();
     if (this.settings.resume && !this.movie.shuffle && !this.session) store.set(`idx:${this.movie.id}`, this.index);
   }
@@ -206,7 +197,7 @@ export class Player {
     }
   }
 
-  /** Fun 8 s card before the last episode of a session, then play it. */
+  /** Fun 6 s card before the last episode of a session, then play it. */
   _lastEpisodeBreak(then) {
     // once per session: rewinding and coming back to the last episode just plays it
     if (this.session.lastEpShown) return then();
@@ -303,20 +294,6 @@ export class Player {
       if (this.errors >= this.items.length || this.index + 1 >= this.items.length) this.stop();
       else { this.index++; this._load(); }
     }, 3500);
-  }
-
-  _jump(delta) {
-    const n = this.index + delta;
-    if (n < 0 || n >= this.items.length) { sfx.blip(false); return; }
-    if (this.session) {
-      const go = () => this._seekGlobal(this.items[n].offset);
-      if (delta > 0 && n === this.items.length - 1) this._lastEpisodeBreak(go);
-      else go();
-      return;
-    }
-    this._savePosition(true);
-    this.index = n;
-    this._load();
   }
 
   _seek(delta) {

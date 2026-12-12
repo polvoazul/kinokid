@@ -1,5 +1,6 @@
 mod config;
 mod media;
+mod stream;
 
 use std::{path::PathBuf, process::Command, sync::Mutex};
 use tauri::{AppHandle, Manager, State};
@@ -32,13 +33,14 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
         println!("[movie-cards]   warning: {w}");
     }
 
+    // posters go through asset://, videos through movie:// (stream.rs)
     let scope = app.asset_protocol_scope();
-    let _ = scope.allow_directory(&loaded.movies_dir, true);
     for m in &loaded.movies {
-        for f in m.files.iter().chain(m.poster.iter()) {
+        for f in m.poster.iter() {
             let _ = scope.allow_file(f);
         }
     }
+    app.state::<stream::Library>().allow(loaded.movies.iter().flat_map(|m| m.files.iter().map(PathBuf::from)));
     *state.config_path.lock().unwrap() = Some(path);
     Ok(loaded)
 }
@@ -131,6 +133,11 @@ pub fn run() {
     use tauri::webview::{PermissionKind, PermissionResponse};
     tauri::Builder::default()
         .manage(AppState::default())
+        .manage(stream::Library::default())
+        .register_asynchronous_uri_scheme_protocol("movie", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(app.state::<stream::Library>().handle(&request)));
+        })
         // Only our own UI is ever loaded: grant the camera without a webview prompt
         // (the OS-level camera permission still applies on macOS).
         .on_permission_request(|_, kind| match kind {

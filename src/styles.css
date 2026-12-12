@@ -276,6 +276,7 @@ body.show-cursor { cursor: default; }
   white-space: nowrap;
 }
 #osd-title span { opacity: 0.7; margin-left: 1vh; font-size: 0.8em; }
+#osd-title .file { margin-top: 0.4vh; font-size: 2.2vh; font-weight: 600; opacity: 0.75; text-align: center; }
 #osd-center {
   left: 50%;
   top: 50%;
@@ -345,7 +346,7 @@ body.show-cursor { cursor: default; }
 }
 #last-ep.show { opacity: 1; }
 #last-ep .big { font-size: 14vh; font-weight: 900; color: var(--yellow); text-shadow: 0 1vh 0 #b23a7a; }
-#last-ep.show .big { animation: countPop 8s ease-out forwards, lastWiggle 0.9s ease-in-out infinite alternate; }
+#last-ep.show .big { animation: countPop 6s ease-out forwards, lastWiggle 0.9s ease-in-out infinite alternate; }
 #last-ep .small { margin-top: 3vh; font-size: 5vh; font-weight: 800; }
 @keyframes lastWiggle { from { rotate: -3deg; } to { rotate: 3deg; } }
 

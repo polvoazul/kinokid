@@ -68,7 +68,6 @@ Press **Ctrl+P**: the app writes `cards.html` next to the config and opens it in
 | Movie | Space | Pause / play |
 | | ↑ / ↓ | Volume |
 | | ← / → | Seek 10 s (Shift: 1 min) |
-| | N / P | Next / previous in a playlist |
 | | M | Mute |
 | | Esc (twice) | Stop. The double press guards against little hands. |
 | Selector | digits + Enter | Play card N without a card |

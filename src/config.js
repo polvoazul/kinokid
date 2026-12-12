@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS = {
 };
 
 const toUrl = (p) => (inTauri ? convertFileSrc(p) : p);
+// videos stream through our own movie:// protocol (src-tauri/src/stream.rs), which also fixes hev1-tagged HEVC
+const toVideoUrl = (p) => (inTauri ? convertFileSrc(p, "movie") : p);
 
 export async function loadConfig() {
   const raw = inTauri
@@ -28,7 +30,7 @@ export async function loadConfig() {
     ...m,
     files: m.files || [],
     posterUrl: m.poster ? toUrl(m.poster) : null,
-    fileUrls: (m.files || []).map(toUrl),
+    fileUrls: (m.files || []).map(toVideoUrl),
   }));
   return { ...raw, settings, movies, warnings: raw.warnings || [] };
 }
