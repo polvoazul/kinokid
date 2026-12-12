@@ -19,11 +19,12 @@ export async function unlockAudio() {
   return c.state === "running";
 }
 
-const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
+export const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI -> Hz
 
-function tone(freq, { at = 0, dur = 0.2, type = "sine", vol = 0.3, slideTo = null, attack = 0.01 } = {}) {
+/** `at` is relative to now, or to `when` (absolute AudioContext time) if given; `out` defaults to master. */
+export function tone(freq, { at = 0, when = null, out = null, dur = 0.2, type = "sine", vol = 0.3, slideTo = null, attack = 0.01 } = {}) {
   const c = audio();
-  const t = c.currentTime + at;
+  const t = (when ?? c.currentTime) + at;
   const o = c.createOscillator();
   const g = c.createGain();
   o.type = type;
@@ -32,14 +33,14 @@ function tone(freq, { at = 0, dur = 0.2, type = "sine", vol = 0.3, slideTo = nul
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master);
+  o.connect(g).connect(out || master);
   o.start(t);
   o.stop(t + dur + 0.05);
 }
 
-function noise({ at = 0, dur = 0.4, vol = 0.2, from = 400, to = 4000 } = {}) {
+export function noise({ at = 0, when = null, out = null, dur = 0.4, vol = 0.2, from = 400, to = 4000 } = {}) {
   const c = audio();
-  const t = c.currentTime + at;
+  const t = (when ?? c.currentTime) + at;
   const buf = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate);
   const d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -54,7 +55,7 @@ function noise({ at = 0, dur = 0.4, vol = 0.2, from = 400, to = 4000 } = {}) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.3);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(f).connect(g).connect(master);
+  src.connect(f).connect(g).connect(out || master);
   src.start(t);
 }
 
@@ -101,17 +102,6 @@ export const sfx = {
   /** UI blip for OSD */
   blip(up = true) {
     tone(NOTE(up ? 81 : 74), { dur: 0.07, type: "sine", vol: 0.12 });
-  },
-  /** "The End" tune */
-  jingle() {
-    const mel = [
-      [72, 0], [76, 0.2], [79, 0.4], [84, 0.6], [81, 0.9], [84, 1.1], [88, 1.4],
-      [86, 1.8], [84, 2.0], [79, 2.2], [81, 2.4], [84, 2.7],
-    ];
-    mel.forEach(([n, at]) => tone(NOTE(n), { at, dur: 0.28, type: "triangle", vol: 0.18 }));
-    [[48, 0], [55, 0.6], [53, 1.2], [55, 1.8], [48, 2.4]].forEach(([n, at]) =>
-      tone(NOTE(n), { at, dur: 0.55, type: "sine", vol: 0.2 }),
-    );
   },
   /** firework pop */
   bang() {

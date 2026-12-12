@@ -14,6 +14,7 @@ const DEFAULT_SETTINGS = {
   countdown: true,
   mirrorCamera: true,
   cleanUpFrames: false,
+  endScreenPassword: "pass",
 };
 
 const toUrl = (p) => (inTauri ? convertFileSrc(p) : p);

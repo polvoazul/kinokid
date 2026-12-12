@@ -36,9 +36,13 @@ pub struct Settings {
     pub fullscreen: bool,
     /// Remember playback position / playlist index per movie.
     pub resume: bool,
+    #[serde(deserialize_with = "de_duration")]
     pub seek_seconds: f64,
     /// 0 = stay on "The End" until a key is pressed.
+    #[serde(deserialize_with = "de_duration_u32")]
     pub end_screen_seconds: u32,
+    /// Typed (silently) on "The End" to go back to the card screen before the timeout.
+    pub end_screen_password: String,
     pub countdown: bool,
     pub mirror_camera: bool,
     /// Binarise camera frames before detection (public/sanitize.js). Helps hand-drawn
@@ -55,6 +59,7 @@ impl Default for Settings {
             resume: true,
             seek_seconds: 10.0,
             end_screen_seconds: 20,
+            end_screen_password: "pass".into(),
             countdown: true,
             mirror_camera: true,
             clean_up_frames: false,
@@ -264,6 +269,40 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     ca.len().cmp(&cb.len())
 }
 
+/// A duration in seconds: a plain number, or a string with an `s`/`m`/`h` suffix
+/// ("90", 90, "90s", "5m", "1.5h").
+pub fn parse_duration(s: &str) -> Result<f64, String> {
+    let s = s.trim();
+    let (num, mult) = match s.char_indices().last() {
+        Some((i, 's')) => (&s[..i], 1.0),
+        Some((i, 'm')) => (&s[..i], 60.0),
+        Some((i, 'h')) => (&s[..i], 3600.0),
+        _ => (s, 1.0),
+    };
+    match num.trim().parse::<f64>() {
+        Ok(v) if v.is_finite() && v >= 0.0 => Ok(v * mult),
+        _ => Err(format!("invalid duration {s:?}: use seconds (90) or a number with s/m/h (\"90s\", \"5m\", \"1h\")")),
+    }
+}
+
+fn de_duration<'de, D: serde::Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Num(f64),
+        Str(String),
+    }
+    match Raw::deserialize(d)? {
+        Raw::Num(v) if v >= 0.0 => Ok(v),
+        Raw::Num(v) => Err(serde::de::Error::custom(format!("invalid duration {v}: must be >= 0"))),
+        Raw::Str(s) => parse_duration(&s).map_err(serde::de::Error::custom),
+    }
+}
+
+fn de_duration_u32<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    de_duration(d).map(|v| v.round() as u32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,5 +393,19 @@ files = ["nope.mp4"]
     fn settings_reach_js_as_camel_case() {
         let v = serde_json::to_value(Settings::default()).unwrap();
         assert!(v.get("endScreenSeconds").is_some() && v.get("mirrorCamera").is_some());
+    }
+
+    #[test]
+    fn durations_accept_units() {
+        assert_eq!(parse_duration("90").unwrap(), 90.0);
+        assert_eq!(parse_duration("90s").unwrap(), 90.0);
+        assert_eq!(parse_duration("5m").unwrap(), 300.0);
+        assert_eq!(parse_duration("1.5h").unwrap(), 5400.0);
+        assert!(parse_duration("5x").is_err() && parse_duration("m").is_err() && parse_duration("-1").is_err());
+        let st = |t: &str| toml::from_str::<RawConfig>(&format!("[settings]\n{t}")).map(|r| r.settings);
+        let s = st("end_screen_seconds = \"5m\"\nseek_seconds = \"30s\"").unwrap();
+        assert_eq!((s.end_screen_seconds, s.seek_seconds), (300, 30.0));
+        assert_eq!(st("end_screen_seconds = 45").unwrap().end_screen_seconds, 45);
+        assert!(st("end_screen_seconds = \"5 minutes\"").is_err());
     }
 }

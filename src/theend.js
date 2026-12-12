@@ -1,7 +1,7 @@
 // "The End!" celebration after the last item of a movie/playlist finishes.
 
 import { posterEl } from "./posters.js";
-import { sfx } from "./sound.js";
+import { startEndMusic, stopEndMusic, bang } from "./music.js";
 import { confettiRain, firework, clearFx } from "./fx.js";
 
 const FRIENDS = ["🦄", "🐻", "🚀", "🐶", "🦖", "🐱", "🌈", "🐸", "🦁", "🐙"];
@@ -26,7 +26,8 @@ export class TheEnd {
     );
   }
 
-  show(movie, seconds) {
+  /** `volume` 0..1: the movie volume, so the music is as loud as what came before. */
+  show(movie, seconds, volume = 0.8) {
     this.active = true;
     this.poster.replaceChildren(posterEl(movie));
     this.msg.innerHTML = `You watched <b></b>! ⭐`;
@@ -40,13 +41,13 @@ export class TheEnd {
         return s;
       }),
     );
-    this.hint.textContent = seconds > 0 ? "" : "Press any key to pick another movie";
+    this.hint.textContent = "";
     this.root.classList.add("active");
-    sfx.jingle();
+    startEndMusic(volume);
     confettiRain(160);
     let n = 0;
     this._fw = setInterval(() => {
-      firework(() => sfx.bang());
+      firework(() => bang());
       if (++n % 6 === 0) confettiRain(40);
     }, 750);
     clearTimeout(this._done);
@@ -63,6 +64,7 @@ export class TheEnd {
     this.active = false;
     clearInterval(this._fw);
     clearTimeout(this._done);
+    stopEndMusic();
     clearFx();
     this.root.classList.remove("active");
   }

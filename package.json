@@ -9,7 +9,9 @@
     "prebuild": "node scripts/vendor-aruco.mjs",
     "dev": "vite",
     "build": "vite build && node -e \"require('fs').rmSync('dist/demo',{recursive:true,force:true})\"",
-    "test": "node --test tests/",
+    "test": "node --test tests/ && npm run test:rust",
+    "test:js": "node --test tests/",
+    "test:rust": "cd src-tauri && CARGO_TARGET_DIR=target/test cargo test",
     "tauri": "tauri",
     "build:linux": "bash scripts/build-linux.sh"
   },

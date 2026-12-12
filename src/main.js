@@ -125,7 +125,8 @@ function startMovie(movie) {
 
 function showEnd(movie) {
   mode = "end";
-  theEnd.show(movie, config.settings.endScreenSeconds);
+  endTyped = "";
+  theEnd.show(movie, config.settings.endScreenSeconds, player.video.muted ? 0 : player.video.volume);
 }
 
 /** Pretend a card is held up and spun (no camera or printed card needed). */
@@ -244,7 +245,15 @@ $("#panel").addEventListener("click", (e) => {
 
 // ---- keyboard ----------------------------------------------------------------
 
-const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "Fn"]);
+// The end screen only leaves on its timeout or when a grown-up types the password
+// (settings.end_screen_password). Silent on purpose: no feedback for right or wrong keys.
+let endTyped = "";
+function endScreenKey(e) {
+  const pass = String(config.settings.endScreenPassword || "").toLowerCase();
+  if (!pass || e.key.length !== 1) return;
+  endTyped = (endTyped + e.key.toLowerCase()).slice(-pass.length);
+  if (endTyped === pass) theEnd.finish();
+}
 
 addEventListener("keydown", (e) => {
   const start = $("#start");
@@ -280,7 +289,8 @@ addEventListener("keydown", (e) => {
   if (mode === "player") {
     if (player.handleKey(e)) e.preventDefault();
   } else if (mode === "end") {
-    if (!MODIFIERS.has(e.key)) theEnd.finish();
+    e.preventDefault();
+    endScreenKey(e);
   } else if (mode === "selector") {
     if (/^[0-9]$/.test(e.key)) selector.typeDigit(e.key);
     else if (e.key === "Enter") selector.enter();

@@ -34,7 +34,7 @@ export function wrapAngle(d) {
 }
 
 export class CardTracker {
-  constructor({ stableFrames = 3, lostMs = 1200, maxStepRad = (100 * Math.PI) / 180 } = {}) {
+  constructor({ stableFrames = 3, lostMs = 5000, maxStepRad = (100 * Math.PI) / 180 } = {}) {
     this.stableFrames = stableFrames;
     this.lostMs = lostMs;
     this.maxStepRad = maxStepRad;

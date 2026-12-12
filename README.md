@@ -48,8 +48,10 @@ emoji = "🐶"
 | `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_1000`, the same ids as OpenCV `DICT_4X4_50/100/250/1000`. |
 | `settings.spin_turns` | Turns needed to launch (default `1`) |
 | `settings.resume` | Remember position and episode per movie (default `true`) |
-| `settings.end_screen_seconds` | How long "The End" stays up. `0` = until a key is pressed (handy for "one movie, then bed"). |
-| `settings.countdown`, `mirror_camera`, `seek_seconds`, `fullscreen` | Self-explanatory |
+| `settings.end_screen_seconds` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
+| `settings.end_screen_password` | Typed on "The End" to leave early. Silent: nothing on screen shows the keys. Default `pass`. |
+| `settings.seek_seconds` | Arrow-key seek step; same duration format. |
+| `settings.countdown`, `mirror_camera`, `fullscreen` | Self-explanatory |
 
 Unknown keys are reported as errors, so typos don't get silently ignored. The config path is the first command-line argument (`movie-cards path/to/config.toml`); without one it's `~/MovieCards/config.toml`.
 
@@ -87,8 +89,10 @@ The AppImage is built with `bundleMediaFramework`, which copies the GStreamer pl
 ## Development
 
 ```bash
-npm test                          # tracker logic + real ArUco decoding of rendered, rotated markers
-(cd src-tauri && cargo test)      # config loading / paths / natural sort
+npm test                          # JS (tracker, ArUco decoding, card photos) + Rust (config)
+npm run test:js / test:rust       # one side only
+# Rust tests build into src-tauri/target/test: a bare `cargo test` shares target/debug with
+# `tauri build --debug`, and the two keep forcing each other to recompile Tauri.
 npm run dev                       # UI in a browser at http://localhost:1420 (uses public/demo/config.json)
                                   #   ?sim=2 fakes card 2 being spun
 scripts/make-demo.sh /tmp/mc-demo # test clips + a demo MovieCards folder
