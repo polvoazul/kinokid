@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <script>
+      // Forward uncaught errors to the app's stdout ([ui] lines) so a blank window is diagnosable.
+      (() => {
+        const send = (msg) => window.__TAURI_INTERNALS__?.invoke("ui_log", { msg }).catch(() => {});
+        send(`boot: isTauri=${!!window.isTauri} internals=${!!window.__TAURI_INTERNALS__}`);
+        addEventListener("error", (e) => send(`error: ${e.message} at ${e.filename}:${e.lineno}`));
+        addEventListener("unhandledrejection", (e) => send(`unhandled: ${e.reason?.stack || e.reason}`));
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Movie Cards</title>
+  </head>
+  <body>
+    <!-- 1. pick a movie by showing a card -->
+    <section id="selector" class="screen">
+      <video id="cam-bg" muted playsinline></video>
+      <div class="bg-tint"></div>
+      <div id="parade"></div>
+
+      <div id="hello">
+        <h1>🎬 Movie Time!</h1>
+        <p class="sub">Show me a movie card <span class="card-emoji">🃏</span></p>
+      </div>
+
+      <div id="stage">
+        <div class="stage-pop">
+          <div class="stage-scale">
+            <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="ring-bg" cx="50" cy="50" r="46" pathLength="1" />
+              <circle id="ring-fill" cx="50" cy="50" r="46" pathLength="1" />
+            </svg>
+            <div id="stage-spin"><div id="stage-poster"></div></div>
+          </div>
+        </div>
+        <div id="stage-title"></div>
+        <div id="stage-hint"></div>
+      </div>
+
+      <div id="countdown"></div>
+      <div id="toast"></div>
+      <div id="bubble" class="off"><video muted playsinline></video><canvas></canvas></div>
+    </section>
+
+    <!-- 2. watch it -->
+    <section id="player" class="screen">
+      <video preload="auto" playsinline></video>
+      <div id="osd-title" class="osd"></div>
+      <div id="osd-center" class="osd"></div>
+      <div id="osd-volume" class="osd"><div class="vol-icon">🔊</div><div class="vol-bars"></div></div>
+      <div id="osd-progress">
+        <div class="playlist-dots"></div>
+        <div class="bar"><div class="fill"></div></div>
+        <div class="time"></div>
+      </div>
+    </section>
+
+    <!-- 3. celebrate -->
+    <section id="theend" class="screen">
+      <h1 class="the-end"></h1>
+      <div class="end-poster"></div>
+      <p class="end-msg"></p>
+      <div class="end-friends"></div>
+      <p class="end-hint"></p>
+    </section>
+
+    <canvas id="fx"></canvas>
+
+    <div id="start"><div>✨ Press any key to start ✨</div></div>
+    <div id="panel"><div class="card"><h2>🧑‍🔧 Grown-up corner</h2><div class="body"></div></div></div>
+    <div id="fatal"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

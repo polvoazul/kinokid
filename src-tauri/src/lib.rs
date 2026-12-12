@@ -1,0 +1,126 @@
+mod config;
+
+use std::{path::PathBuf, process::Command, sync::Mutex};
+use tauri::{AppHandle, Manager, State};
+
+#[derive(Default)]
+struct AppState {
+    config_path: Mutex<Option<PathBuf>>,
+}
+
+fn home(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().home_dir().map_err(|e| e.to_string())
+}
+
+/// Reads the config, resolves all paths, and lets the webview stream those files
+/// through the asset protocol (scope is widened only to what the config names).
+#[tauri::command]
+fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedConfig, String> {
+    let home = home(&app)?;
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let path = config::config_path(&home, &args);
+    let mut loaded = config::load(&path, &home)?;
+    loaded.debug_sim = std::env::var("MOVIE_CARDS_SIM").ok().and_then(|s| s.trim().parse().ok());
+    println!(
+        "[movie-cards] config {} · {} movies · {} warnings",
+        path.display(),
+        loaded.movies.len(),
+        loaded.warnings.len()
+    );
+    for w in &loaded.warnings {
+        println!("[movie-cards]   warning: {w}");
+    }
+
+    let scope = app.asset_protocol_scope();
+    let _ = scope.allow_directory(&loaded.movies_dir, true);
+    for m in &loaded.movies {
+        for f in m.files.iter().chain(m.poster.iter()) {
+            let _ = scope.allow_file(f);
+        }
+    }
+    *state.config_path.lock().unwrap() = Some(path);
+    Ok(loaded)
+}
+
+fn config_dir(state: &State<AppState>) -> Result<PathBuf, String> {
+    state
+        .config_path
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+        .ok_or_else(|| "config not loaded yet".to_string())
+}
+
+fn open_with_system(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let cmd = "xdg-open";
+    #[cfg(windows)]
+    let cmd = "explorer";
+    Command::new(cmd)
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("can't open {}: {e}", path.display()))
+}
+
+/// Writes the printable cards page next to the config and opens it in the default browser.
+#[tauri::command]
+fn save_cards(html: String, state: State<AppState>) -> Result<String, String> {
+    let path = config_dir(&state)?.join("cards.html");
+    std::fs::write(&path, html).map_err(|e| format!("can't write {}: {e}", path.display()))?;
+    open_with_system(&path)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// UI events, printed to stdout (handy when the window is fullscreen on a TV).
+#[tauri::command]
+fn ui_log(msg: String) {
+    println!("[ui] {msg}");
+}
+
+#[tauri::command]
+fn open_config_folder(state: State<AppState>) -> Result<(), String> {
+    open_with_system(&config_dir(&state)?)
+}
+
+/// WebKitGTK ships with getUserMedia disabled; switch it on (the permission
+/// itself is granted by `on_permission_request` below).
+#[cfg(target_os = "linux")]
+fn enable_linux_camera(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|webview| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        let wv = webview.inner();
+        if let Some(settings) = WebViewExt::settings(&wv) {
+            settings.set_enable_media_stream(true);
+            settings.set_media_playback_requires_user_gesture(false);
+        }
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    use tauri::webview::{PermissionKind, PermissionResponse};
+    tauri::Builder::default()
+        .manage(AppState::default())
+        // Only our own UI is ever loaded: grant the camera without a webview prompt
+        // (the OS-level camera permission still applies on macOS).
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Camera => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
+        .on_page_load(|_, p| println!("[movie-cards] page {:?} {}", p.event(), p.url()))
+        .setup(|_app| {
+            println!("[movie-cards] starting");
+            #[cfg(target_os = "linux")]
+            if let Some(w) = _app.get_webview_window("main") {
+                enable_linux_camera(&w);
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![load_config, save_cards, open_config_folder, ui_log])
+        .run(tauri::generate_context!())
+        .expect("error while running Movie Cards");
+}

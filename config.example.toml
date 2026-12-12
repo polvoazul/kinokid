@@ -1,0 +1,31 @@
+# Movie Cards config: card number -> movie.
+# Paths are relative to movies_dir (default: this file's folder). "~/" works.
+# `files` can list video files and/or folders; a folder plays all its videos
+# in name order (ep2 before ep10), like a playlist.
+
+movies_dir = "."
+
+[settings]
+dictionary = "ARUCO_4X4_1000"  # same ids as OpenCV DICT_4X4_50/100/250/1000
+spin_turns = 1                 # full turns of the card to start the movie
+fullscreen = true
+resume = true                  # remember position / episode per movie
+seek_seconds = 10
+end_screen_seconds = 20        # 0 = stay on "The End" until a key is pressed
+countdown = true
+mirror_camera = true
+
+[movies.1]
+title = "My First Movie"
+poster = "posters/first.jpg"
+files = ["movies/first.mp4"]
+emoji = "🚀"
+color = "#ff6b6b"
+
+[movies.2]
+title = "Cartoon Episodes"
+poster = "posters/cartoons.jpg"
+files = ["cartoons/"]
+shuffle = false
+emoji = "🐶"
+color = "#4ecdc4"

@@ -1,0 +1,28 @@
+node_modules/
+dist/
+release/
+public/vendor/
+public/demo/*.mp4
+src-tauri/target/
+src-tauri/gen/schemas/
+.DS_Store
+/demo/
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+
+# env / secrets
+.env
+.env.*
+
+# logs
+*.log
+npm-debug.log*
+
+# Claude
+.claude/
+CLAUDE.md
+CLAUDE.local.md

@@ -1,0 +1,24 @@
+{
+  "name": "movie-cards",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/vendor-aruco.mjs",
+    "predev": "node scripts/vendor-aruco.mjs",
+    "prebuild": "node scripts/vendor-aruco.mjs",
+    "dev": "vite",
+    "build": "vite build && node -e \"require('fs').rmSync('dist/demo',{recursive:true,force:true})\"",
+    "test": "node --test tests/",
+    "tauri": "tauri",
+    "build:linux": "bash scripts/build-linux.sh"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "js-aruco2": "^2.0.0"
+  }
+}
