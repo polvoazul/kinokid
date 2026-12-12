@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planSession, seededShuffle, sessionFor, itemAt, today } from "../src/session.js";
+import { planSession, seededShuffle, sessionFor, itemAt, today, breakBefore } from "../src/session.js";
 
 const files = Array.from({ length: 30 }, (_, i) => `/tj/ep${i + 1}.mp4`);
 const durations = files.map((_, i) => 300 + (i % 7) * 60); // 5..11 min
@@ -55,4 +55,15 @@ test("resumes only the same movie on the same day", () => {
 
 test("today is a local YYYY-MM-DD", () => {
   assert.equal(today(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+});
+
+test("bathroom break goes at the episode boundary nearest the mark", () => {
+  const items = [0, 700, 1500, 2300, 2650, 3300].map((offset, i, a) => ({ path: `e${i}`, offset, duration: (a[i + 1] ?? 3900) - offset }));
+  assert.equal(breakBefore(items, 2400), 3); // 2300 is closer than 2650
+  assert.equal(breakBefore(items, 2500), 4); // 2650
+  assert.equal(breakBefore(items, 0), 1); // never before the first episode
+  assert.equal(breakBefore(items, 3800), 5); // can coincide with the last episode
+  assert.equal(breakBefore(items, 3900), null); // past the end
+  assert.equal(breakBefore(items, undefined), null);
+  assert.equal(breakBefore(items.slice(0, 1), 10), null);
 });

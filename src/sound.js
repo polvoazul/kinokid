@@ -13,6 +13,15 @@ export function audio() {
   return ctx;
 }
 
+/** A gain node into the master volume, for a group of sounds that can be faded out together. */
+export function bus(vol = 1) {
+  const c = audio();
+  const g = c.createGain();
+  g.gain.value = vol;
+  g.connect(master);
+  return g;
+}
+
 export async function unlockAudio() {
   const c = audio();
   if (c.state !== "running") await c.resume().catch(() => {});
@@ -83,6 +92,16 @@ export const sfx = {
   boing() {
     tone(NOTE(55), { dur: 0.35, type: "square", vol: 0.12, slideTo: NOTE(67) });
     tone(NOTE(62), { at: 0.15, dur: 0.3, type: "square", vol: 0.1, slideTo: NOTE(50) });
+  },
+  /** bathroom break: the toilet flushes */
+  flush() {
+    noise({ dur: 1.6, vol: 0.3, from: 2500, to: 180 });
+    noise({ at: 0.5, dur: 1.4, vol: 0.18, from: 900, to: 120 });
+    [0.9, 1.3, 1.6].forEach((at, i) => tone(NOTE(76 - i * 5), { at, dur: 0.14, type: "sine", vol: 0.12, slideTo: NOTE(84 - i * 5) }));
+  },
+  /** bathroom break: ready to go again */
+  ready() {
+    [72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), { at: i * 0.11, dur: 0.25, type: "triangle", vol: 0.18 }));
   },
   /** full spin reached */
   fanfare() {

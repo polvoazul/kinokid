@@ -7,7 +7,9 @@
 
 import { sfx } from "./sound.js";
 import { confettiRain } from "./fx.js";
-import { itemAt } from "./session.js";
+import { itemAt, breakBefore } from "./session.js";
+import { draw as drawBathroom } from "./bathroom.js";
+import { playBathroomMusic } from "./bathroomMusic.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const LAST_EPISODE_BREAK_MS = 6000;
@@ -57,6 +59,7 @@ export class Player {
       ticks: $("#osd-progress .ticks", root),
       lastEp: $("#last-ep", root),
     };
+    this.bathroom = $("#bathroom", root);
     for (let i = 0; i < 10; i++) this.osd.volBars.append(document.createElement("i"));
     this.settings = {};
     this.movie = null;
@@ -93,6 +96,7 @@ export class Player {
     if (session) {
       this.items = session.items;
       this.index = itemAt(session.items, session.position);
+      this.breakIdx = breakBefore(session.items, movie.bathroomBreak?.at);
       this.active = true;
       this.errors = 0;
       this.root.classList.add("active");
@@ -125,6 +129,10 @@ export class Player {
   /** @returns {boolean} handled */
   handleKey(e) {
     if (!this.active) return false;
+    if (this.inBreak === "ready" && [" ", "k", "MediaPlayPause", "Enter"].includes(e.key)) {
+      this._endBathroom();
+      return true;
+    }
     if (this.inBreak && !["Escape", "Backspace", "MediaStop"].includes(e.key)) return true;
     const v = this.video;
     const seekBy = (this.settings.seekSeconds || 10) * (e.shiftKey ? 6 : 1);
@@ -197,6 +205,50 @@ export class Player {
     }
   }
 
+  /**
+   * Bathroom break between two episodes (playlists with `bathroom_break`): the toilet's
+   * tank fills for the configured length, flushes, then waits for Space. Once per session.
+   */
+  _bathroomBreak(then) {
+    const fillMs = (this.movie.bathroomBreak?.length || 90) * 1000;
+    const c = this.bathroom;
+    this.inBreak = "filling";
+    this._afterBathroom = then;
+    this.video.pause();
+    this.root.classList.remove("show-progress");
+    c.classList.add("show");
+    this.onEvent("bathroom break", `${fillMs / 1000}s`);
+    this._bathroomMusic = playBathroomMusic(fillMs / 1000);
+    const t0 = performance.now();
+    const frame = (now) => {
+      if (!this.inBreak) return;
+      const dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
+      if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
+      const g = c.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const phase = drawBathroom(g, W, H, now - t0, fillMs, now / 1000);
+      if (phase === "flushing" && this.inBreak === "filling") { this._bathroomMusic?.stop(); sfx.flush(); }
+      if (phase === "ready" && this.inBreak !== "ready") sfx.ready();
+      this.inBreak = phase;
+      this._bathroomRaf = requestAnimationFrame(frame);
+    };
+    this._bathroomRaf = requestAnimationFrame(frame);
+  }
+
+  /** Space after the flush: back to the movies. */
+  _endBathroom() {
+    cancelAnimationFrame(this._bathroomRaf);
+    this._bathroomMusic?.stop();
+    this.inBreak = false;
+    this.bathroom.classList.remove("show");
+    this.session.breakShown = true;
+    this._savePosition(true);
+    this.onEvent("bathroom break over");
+    const then = this._afterBathroom;
+    this._afterBathroom = null;
+    if (this.active && then) then();
+  }
+
   /** Fun 6 s card before the last episode of a session, then play it. */
   _lastEpisodeBreak(then) {
     // once per session: rewinding and coming back to the last episode just plays it
@@ -241,7 +293,7 @@ export class Player {
       const now = Date.now();
       if (!force && now - this.lastSave < 4000) return;
       this.lastSave = now;
-      this.onSession({ index: this.index, position: this._global(), lastEpShown: !!this.session.lastEpShown });
+      this.onSession({ index: this.index, position: this._global(), lastEpShown: !!this.session.lastEpShown, breakShown: !!this.session.breakShown });
       return;
     }
     if (!this.settings.resume) return;
@@ -263,8 +315,9 @@ export class Player {
       const next = this.index + 1;
       if (next >= this.items.length) return this._finished();
       const go = () => { this.index = next; this._load(); };
-      if (next === this.items.length - 1) this._lastEpisodeBreak(go);
-      else go();
+      const lastEp = () => (next === this.items.length - 1 ? this._lastEpisodeBreak(go) : go());
+      if (next === this.breakIdx && !this.session.breakShown) this._bathroomBreak(lastEp);
+      else lastEp();
       return;
     }
     if (item) store.del(`pos:${item.path}`);
@@ -386,6 +439,10 @@ export class Player {
     this.active = false;
     this.inBreak = false;
     clearTimeout(this._breakT);
+    cancelAnimationFrame(this._bathroomRaf);
+    this._bathroomMusic?.stop();
+    this._afterBathroom = null;
+    this.bathroom.classList.remove("show");
     this.osd.lastEp.classList.remove("show");
     const v = this.video;
     v.pause();

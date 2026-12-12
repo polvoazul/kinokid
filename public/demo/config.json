@@ -47,6 +47,7 @@
       ],
       "shuffle": true,
       "session": 12,
+      "bathroomBreak": { "at": 5, "length": 6 },
       "durations": [
         5,
         5,

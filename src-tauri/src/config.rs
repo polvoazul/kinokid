@@ -94,8 +94,22 @@ struct RawPlaylist {
     files: Vec<String>,
     #[serde(default = "default_session", deserialize_with = "de_duration")]
     session: f64,
+    /// Pause for the bathroom at the episode boundary nearest this point of the session.
+    #[serde(default, deserialize_with = "de_opt_duration")]
+    bathroom_break: Option<f64>,
+    /// How long the toilet takes to fill (the break's length); Space resumes after that.
+    #[serde(default = "default_break_length", deserialize_with = "de_duration")]
+    bathroom_break_length: f64,
     emoji: Option<String>,
     color: Option<String>,
+}
+
+fn default_break_length() -> f64 {
+    90.0
+}
+
+fn de_opt_duration<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
+    de_duration(d).map(Some)
 }
 
 fn default_session() -> f64 {
@@ -114,8 +128,18 @@ pub struct Movie {
     pub session: Option<f64>,
     /// Playlists only: duration of each file in `files`, seconds (read from the MP4 header).
     pub durations: Option<Vec<f64>>,
+    /// Playlists only: (at, length) in seconds.
+    pub bathroom_break: Option<BathroomBreak>,
     pub emoji: Option<String>,
     pub color: Option<String>,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct BathroomBreak {
+    /// seconds into the session
+    pub at: f64,
+    /// seconds the animation takes
+    pub length: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -253,6 +277,10 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
             shuffle,
             session,
             durations,
+            bathroom_break: match &e {
+                Entry::Playlist(p) => p.bathroom_break.map(|at| BathroomBreak { at, length: p.bathroom_break_length }),
+                Entry::Movie(_) => None,
+            },
             emoji: emoji.clone(),
             color: color.clone(),
         });
@@ -484,6 +512,14 @@ files = ["nope.mp4"]
         assert_eq!((pl.files.len(), pl.shuffle, pl.session), (2, true, Some(1800.0)));
         assert_eq!(pl.durations, Some(vec![1200.0, 1200.0]));
         assert_eq!(c.movies.iter().find(|m| m.id == 1).unwrap().session, None);
+        assert_eq!(pl.bathroom_break, None);
+
+        fs::write(&cfg, "[playlists.2]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\nbathroom_break = \"40m\"\n").unwrap();
+        let c = load(&cfg, Path::new("/h")).unwrap();
+        assert_eq!(c.movies[0].bathroom_break, Some(BathroomBreak { at: 2400.0, length: 90.0 }));
+        fs::write(&cfg, "[playlists.2]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\nbathroom_break = \"40m\"\nbathroom_break_length = \"2m\"\n").unwrap();
+        let c = load(&cfg, Path::new("/h")).unwrap();
+        assert_eq!(c.movies[0].bathroom_break, Some(BathroomBreak { at: 2400.0, length: 120.0 }));
 
         fs::write(&cfg, "[movies.3]\ntitle = \"M\"\nfile = \"m.mp4\"\n\n[playlists.3]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\n").unwrap();
         let err = load(&cfg, Path::new("/h")).unwrap_err();

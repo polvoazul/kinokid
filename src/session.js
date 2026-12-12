@@ -72,3 +72,19 @@ export function sessionFor(movie, saved, day = today()) {
   const seed = newSeed();
   return { seed, ...planSession(movie.files, movie.durations, movie.session, seed), position: 0, resumed: false };
 }
+
+/**
+ * Where the bathroom break goes: the index of the item that starts at the episode
+ * boundary nearest `at` seconds (the break plays before it). null when there is no
+ * boundary or the mark is past the end of the session.
+ */
+export function breakBefore(items, at) {
+  if (at == null || items.length < 2) return null;
+  const total = items.at(-1).offset + items.at(-1).duration;
+  if (at >= total) return null;
+  let best = 1;
+  for (let i = 2; i < items.length; i++) {
+    if (Math.abs(items[i].offset - at) < Math.abs(items[best].offset - at)) best = i;
+  }
+  return best;
+}

@@ -17,8 +17,33 @@ function lin(g, x0, y0, x1, y1, stops) {
   return gr;
 }
 
-export function draw(g, W, H, ms, fillMs, t) {
-  const s = Math.min(W, H * 1.15);
+// The scene is laid out on a fixed 16:10 stage (a MacBook screen), scaled to fit the
+// window and centered; the wall and floor continue to the window's edges.
+const SW = 1600, SH = 1000, FLOOR = 860, S = 700;
+// what has to stay on screen (picture … duck, play button … bath mat): fit this, not the stage,
+// keeping a 5% border; any more wall or floor only comes from the window's shape
+const FIT = { x0: 115, x1: 1485, y0: 30, y1: 955 };
+
+export function draw(g, Wscreen, Hscreen, ms, fillMs, t) {
+  // at least 5% of empty wall/floor on every side
+  const k = Math.min((Wscreen * 0.9) / (FIT.x1 - FIT.x0), (Hscreen * 0.9) / (FIT.y1 - FIT.y0));
+  const ox = Wscreen / 2 - ((FIT.x0 + FIT.x1) / 2) * k, oy = Hscreen / 2 - ((FIT.y0 + FIT.y1) / 2) * k;
+  const readyK0 = clamp((ms - fillMs - FLUSH_MS) / 500);
+  room(g, Wscreen, Hscreen, S * k, oy + FLOOR * k, oy + SH * 0.55 * k, t, readyK0);
+  g.save();
+  g.translate(ox, oy);
+  g.scale(k, k);
+  const phase = stage(g, SW, SH, ms, fillMs, t);
+  g.restore();
+  // vignette over everything
+  const vg = g.createRadialGradient(Wscreen / 2, Hscreen / 2, S * k * 0.5, Wscreen / 2, Hscreen / 2, Math.max(Wscreen, Hscreen) * 0.75);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.45)");
+  g.fillStyle = vg; g.fillRect(0, 0, Wscreen, Hscreen);
+  return phase;
+}
+
+function stage(g, W, H, ms, fillMs, t) {
+  const s = S;
   const fillP = clamp(ms / fillMs);
   const flushT = clamp((ms - fillMs) / FLUSH_MS); // 0 before the flush, 1 when it is over
   const flushing = ms >= fillMs && ms < fillMs + FLUSH_MS;
@@ -28,8 +53,7 @@ export function draw(g, W, H, ms, fillMs, t) {
   // shake a little while flushing
   const shake = flushing ? Math.sin(t * 60) * s * 0.004 * (1 - flushT) : 0;
 
-  room(g, W, H, s, t, readyK);
-  const cx = W / 2 + shake, floorY = H * 0.86;
+  const cx = W / 2 + shake, floorY = FLOOR;
 
   // ---- geometry (all relative to s) ----
   const bowlW = s * 0.5, rimY = floorY - s * 0.3;
@@ -105,7 +129,7 @@ function decor(g, W, H, s, t, cx, floorY, tankTop) {
   duck(g, nx + nw - s * 0.045, ky - s * 0.022, s * 0.022, Math.sin(t * 1.5) * 0.08);
 
   // framed picture on the left wall: a sun over hills
-  const px = cx - s * 0.78, py = H * 0.2, pw = s * 0.22, ph = s * 0.17;
+  const px = cx - s * 0.95, py = H * 0.22, pw = s * 0.26, ph = s * 0.2;
   if (px > -pw * 0.5) {
     g.save(); g.translate(px + pw / 2, py); g.rotate(-0.03 + Math.sin(t * 0.4) * 0.01); g.translate(-pw / 2, 0);
     g.strokeStyle = "#c9c2e8"; g.lineWidth = s * 0.004; g.beginPath(); g.moveTo(pw / 2, -s * 0.05); g.lineTo(0, 0); g.moveTo(pw / 2, -s * 0.05); g.lineTo(pw, 0); g.stroke();
@@ -118,7 +142,7 @@ function decor(g, W, H, s, t, cx, floorY, tankTop) {
   }
 
   // towel rail with a striped towel on the right wall
-  const tx = cx + s * 0.5, ty = H * 0.3, tw = s * 0.2;
+  const tx = cx + s * 0.66, ty = H * 0.3, tw = s * 0.2;
   if (tx < W + tw * 0.3) {
     g.fillStyle = "#c9ced9"; rr(g, tx - s * 0.02, ty - s * 0.008, tw + s * 0.04, s * 0.016, s * 0.008); g.fill();
     const sway = Math.sin(t * 0.8) * s * 0.004;
@@ -157,7 +181,7 @@ function decor(g, W, H, s, t, cx, floorY, tankTop) {
   g.beginPath(); g.ellipse(cx, floorY + s * 0.06, s * 0.36, s * 0.05, 0, 0, 7); g.fill();
   g.strokeStyle = "rgba(255,255,255,0.35)"; g.lineWidth = s * 0.004; g.setLineDash([s * 0.01, s * 0.01]);
   g.beginPath(); g.ellipse(cx, floorY + s * 0.06, s * 0.33, s * 0.04, 0, 0, 7); g.stroke(); g.setLineDash([]);
-  duck(g, cx + s * 0.62, floorY + s * 0.02, s * 0.035, Math.sin(t * 1.2) * 0.06);
+  duck(g, cx + s * 0.8, floorY + s * 0.05, s * 0.04, Math.sin(t * 1.2) * 0.06);
 }
 
 function duck(g, x, y, r, rot) {
@@ -170,11 +194,11 @@ function duck(g, x, y, r, rot) {
   g.restore();
 }
 
-function room(g, W, H, s, t, readyK) {
+function room(g, W, H, s, wallBottom, spotY, t, readyK) {
   // wall tiles
   g.fillStyle = lin(g, 0, 0, 0, H, [[0, "#3a2b78"], [1, "#2a1d5c"]]);
   g.fillRect(0, 0, W, H);
-  const tile = s * 0.11, wallBottom = H * 0.86;
+  const tile = s * 0.11;
   g.strokeStyle = "rgba(255,255,255,0.06)"; g.lineWidth = 2;
   for (let y = wallBottom; y > -tile; y -= tile) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   for (let x = (W / 2) % tile; x < W; x += tile) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, wallBottom); g.stroke(); }
@@ -186,13 +210,9 @@ function room(g, W, H, s, t, readyK) {
   g.fillRect(0, wallBottom, W, H - wallBottom);
   g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(0, wallBottom, W, 3);
   // soft spotlight on the toilet, brighter when ready
-  const sp = g.createRadialGradient(W / 2, H * 0.55, s * 0.05, W / 2, H * 0.55, s * 0.75);
+  const sp = g.createRadialGradient(W / 2, spotY, s * 0.05, W / 2, spotY, s * 0.75);
   sp.addColorStop(0, `rgba(255,240,200,${0.16 + 0.1 * readyK})`); sp.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = sp; g.fillRect(0, 0, W, H);
-  // vignette
-  const vg = g.createRadialGradient(W / 2, H / 2, s * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
-  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.45)");
-  g.fillStyle = vg; g.fillRect(0, 0, W, H);
 }
 
 const PORCELAIN = (g, x0, x1) => lin(g, x0, 0, x1, 0, [[0, "#d9d4ee"], [0.35, "#ffffff"], [0.7, "#f3f0fb"], [1, "#c9c2e6"]]);
@@ -421,7 +441,7 @@ function face(g, cx, cy, s, t, phase, fillP, flushT) {
 function ready(g, W, H, s, k, t) {
   const w = s * 0.5, h = s * 0.13;
   const bounce = Math.abs(Math.sin(t * 3.2)) * s * 0.025;
-  const x = W / 2 - w / 2, y = H * 0.12 - bounce;
+  const x = W / 2 - w / 2, y = H * 0.04 - bounce + s * 0.025;
   g.save();
   g.globalAlpha = k;
   g.shadowColor = YELLOW; g.shadowBlur = s * (0.04 + 0.03 * Math.sin(t * 5));

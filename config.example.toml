@@ -32,3 +32,14 @@ files = ["cartoons/"]
 shuffle = false
 emoji = "🐶"
 color = "#4ecdc4"
+
+# A playlist plays a fresh shuffled session each day (resumed if stopped), cut to `session`
+# length; the episode that crosses it plays to the end. Shares card ids with [movies.N].
+[playlists.3]
+title = "Tom and Jerry"
+files = ["tom_and_jerry/"]     # folders are expanded; each file's length is read from its header
+session = "1h"
+bathroom_break = "40m"         # optional: pause at the episode change nearest 40 min in
+bathroom_break_length = "90s"  # toilet fills for this long, flushes, then Space continues
+emoji = "🐱"
+color = "#4aa3ff"
