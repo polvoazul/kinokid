@@ -116,4 +116,15 @@ pub mod tests {
             assert!((d - 60.0).abs() < 0.5, "{d}");
         }
     }
+
+    #[test]
+    fn reads_real_mov_episodes_if_present() {
+        // QuickTime .mov shares the box layout (moov/mvhd); used for MP3 audio, which macOS won't play from .mp4
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../demo/tom_and_jerry");
+        let Ok(entries) = std::fs::read_dir(&dir) else { return };
+        for e in entries.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "mov")) {
+            let d = mp4_duration(&e.path()).unwrap();
+            assert!(d > 60.0 && d < 1200.0, "{}: {d}", e.path().display());
+        }
+    }
 }

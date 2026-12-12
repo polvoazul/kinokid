@@ -177,6 +177,7 @@ export class Player {
     const item = this.items[this.index];
     const v = this.video;
     this.startAt = startAt;
+    this.loading = true; // until loadedmetadata: currentTime is meaningless, startAt is the truth
     v.src = item.url;
     v.load();
     v.play().catch(() => {});
@@ -189,7 +190,7 @@ export class Player {
   /** Global position in the session timeline (seconds). */
   _global() {
     const it = this.items[this.index];
-    return (it ? it.offset : 0) + (this.video.currentTime || 0);
+    return (it ? it.offset : 0) + (this.loading ? this.startAt : this.video.currentTime || 0);
   }
 
   /** Go to global time t: same episode = plain seek, otherwise load that episode there. */
@@ -197,7 +198,8 @@ export class Player {
     const s = this.session;
     t = Math.min(Math.max(0, t), Math.max(0, s.total - 0.5));
     const i = itemAt(s.items, t);
-    if (i === this.index && isFinite(this.video.duration)) this.video.currentTime = t - s.items[i].offset;
+    if (i === this.index && this.loading) this.startAt = t - s.items[i].offset; // held key while loading
+    else if (i === this.index) this.video.currentTime = t - s.items[i].offset;
     else {
       this.index = i;
       this._load(t - s.items[i].offset);
@@ -206,6 +208,10 @@ export class Player {
 
   /** Fun 8 s card before the last episode of a session, then play it. */
   _lastEpisodeBreak(then) {
+    // once per session: rewinding and coming back to the last episode just plays it
+    if (this.session.lastEpShown) return then();
+    this.session.lastEpShown = true;
+    this._savePosition(true);
     const el = this.osd.lastEp;
     this.inBreak = true;
     this.video.pause();
@@ -222,6 +228,7 @@ export class Player {
   }
 
   _resumePosition() {
+    this.loading = false;
     if (this.session) {
       if (this.startAt > 0) this.video.currentTime = this.startAt;
       this.startAt = 0;
@@ -243,7 +250,7 @@ export class Player {
       const now = Date.now();
       if (!force && now - this.lastSave < 4000) return;
       this.lastSave = now;
-      this.onSession({ index: this.index, position: this._global() });
+      this.onSession({ index: this.index, position: this._global(), lastEpShown: !!this.session.lastEpShown });
       return;
     }
     if (!this.settings.resume) return;
