@@ -118,9 +118,9 @@ async function goSelector() {
 
 // the playlist session being played, persisted so a relaunch the same day resumes it
 let playing = null; // {date, id, seed, paths, position}
-function savePlaying({ position, lastEpShown, breakShown }) {
+function savePlaying({ position, lastEpShown, breaksShown }) {
   if (!playing) return;
-  Object.assign(playing, { position, lastEpShown, breakShown });
+  Object.assign(playing, { position, lastEpShown, breaksShown });
   saveSession(playing.id, playing);
 }
 
@@ -139,9 +139,9 @@ async function startMovie(movie) {
   const saved = await loadSession(movie.id);
   const s = sessionFor(movie, saved);
   s.lastEpShown = s.resumed && !!saved.lastEpShown;
-  s.breakShown = s.resumed && !!saved.breakShown;
+  s.breaksShown = s.resumed && Array.isArray(saved.breaksShown) ? saved.breaksShown : [];
   for (const it of s.items) it.url = movie.fileUrls[movie.files.indexOf(it.path)];
-  playing = { date: today(), id: movie.id, seed: s.seed, paths: s.items.map((it) => it.path), position: s.position, lastEpShown: s.lastEpShown, breakShown: s.breakShown };
+  playing = { date: today(), id: movie.id, seed: s.seed, paths: s.items.map((it) => it.path), position: s.position, lastEpShown: s.lastEpShown, breaksShown: s.breaksShown };
   saveSession(movie.id, playing);
   log("session", movie.title, `${s.items.length} episodes, ${Math.round(s.total / 60)} min`, s.resumed ? `resumed at ${Math.round(s.position)}s` : "new");
   player.play(movie, s);

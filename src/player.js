@@ -209,7 +209,11 @@ export class Player {
    * Bathroom break between two episodes (playlists with `bathroom_break`): the toilet's
    * tank fills for the configured length, flushes, then waits for Space. Once per session.
    */
-  _bathroomBreak(then) {
+  _bathroomBreak(before, then) {
+    // once per session, per break: recorded (and saved) as soon as it starts, so quitting
+    // in the middle or rewinding past it never brings it back
+    this.session.breaksShown = [...(this.session.breaksShown || []), before];
+    this._savePosition(true);
     const fillMs = (this.movie.bathroomBreak?.length || 90) * 1000;
     const c = this.bathroom;
     this.inBreak = "filling";
@@ -241,7 +245,6 @@ export class Player {
     this._bathroomMusic?.stop();
     this.inBreak = false;
     this.bathroom.classList.remove("show");
-    this.session.breakShown = true;
     this._savePosition(true);
     this.onEvent("bathroom break over");
     const then = this._afterBathroom;
@@ -293,7 +296,7 @@ export class Player {
       const now = Date.now();
       if (!force && now - this.lastSave < 4000) return;
       this.lastSave = now;
-      this.onSession({ index: this.index, position: this._global(), lastEpShown: !!this.session.lastEpShown, breakShown: !!this.session.breakShown });
+      this.onSession({ index: this.index, position: this._global(), lastEpShown: !!this.session.lastEpShown, breaksShown: this.session.breaksShown || [] });
       return;
     }
     if (!this.settings.resume) return;
@@ -316,7 +319,7 @@ export class Player {
       if (next >= this.items.length) return this._finished();
       const go = () => { this.index = next; this._load(); };
       const lastEp = () => (next === this.items.length - 1 ? this._lastEpisodeBreak(go) : go());
-      if (next === this.breakIdx && !this.session.breakShown) this._bathroomBreak(lastEp);
+      if (next === this.breakIdx && !(this.session.breaksShown || []).includes(next)) this._bathroomBreak(next, lastEp);
       else lastEp();
       return;
     }
