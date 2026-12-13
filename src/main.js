@@ -81,6 +81,7 @@ async function initDetector() {
     cleanUp: config.settings.cleanUpFrames,
     onMarkers,
     onError: (e) => console.error(e),
+    getHint: () => (tracker.active ? { lockId: tracker.active.id, near: tracker.active.ref } : null),
   });
   try {
     await detector.init();

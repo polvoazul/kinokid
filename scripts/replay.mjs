@@ -8,7 +8,7 @@
 //     --seg N            only spin N
 //     --dictionary NAME  --clean-up  --max-hamming N   override detection settings
 //     --tracker '{...}'  CardTracker options as JSON, e.g. '{"squareOnlyMs":4000}'
-//     --detect '{...}'   detector tuning as JSON: {kernel, C}
+//     --detect '{...}'   detector tuning as JSON: {calibrate, calC, kernelPerCell}
 //
 // Frames are JPEGs of the detector's input, so detection replays very nearly, not bit for bit.
 
@@ -81,7 +81,10 @@ for (const [seg, { info, frames }] of segs) {
     if (det) {
       const img = jpeg.decode(readFileSync(join(dir, fr.f)), { useTArray: true, formatAsRGBA: true });
       const t0 = performance.now();
-      ({ markers, squares } = det.detect({ width: img.width, height: img.height, data: new Uint8ClampedArray(img.data.buffer) }));
+      // same hint the app sends: the tracker's locked card and where it was last seen
+      const act = tracker.active;
+      const hint = act ? { lockId: act.id, near: act.ref } : null;
+      ({ markers, squares } = det.detect({ width: img.width, height: img.height, data: new Uint8ClampedArray(img.data.buffer) }, hint));
       s.detectMs += performance.now() - t0;
       if (fmtIds(markers) !== fmtIds(fr.markers)) s.differ++;
     } else ({ markers, squares } = fr);

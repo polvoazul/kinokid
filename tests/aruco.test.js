@@ -80,3 +80,15 @@ test("faint card: js-aruco2's own threshold misses it, the app's reads it", () =
   assert.deepEqual(stock.detect(img()).map((m) => m.id), []);
   assert.deepEqual(det.detect(img()).markers.map((m) => m.id), [2]);
 });
+
+test("calibrates to the locked card and drops it when the lock ends", () => {
+  const det = appDetector("ARUCO_4X4_50");
+  const img = (a) => faint(render(2, a, { dict: det.dictionary, size: 60 }));
+  det.detect(img(0), { lockId: 2, near: null });
+  const cal = det.calibration;
+  assert.ok(cal, "calibrated");
+  assert.ok(cal.d[0] > 0 && cal.d[1] > 0, "light cells are lighter in red and green");
+  for (let k = 1; k < 12; k++) assert.deepEqual(det.detect(img(k * 0.5), { lockId: 2, near: null }).markers.map((m) => m.id), [2]);
+  det.detect(img(0), null);
+  assert.equal(det.calibration, null);
+});

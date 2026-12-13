@@ -4,11 +4,12 @@
 const MAX_FPS = 20;
 
 export class Detector {
-  constructor({ dictionary = "ARUCO_4X4_50", detectWidth = 640, cleanUp = false, onMarkers, onError } = {}) {
+  constructor({ dictionary = "ARUCO_4X4_50", detectWidth = 640, cleanUp = false, onMarkers, onError, getHint } = {}) {
     this.dictionary = dictionary;
     this.cleanUp = cleanUp; // run public/sanitize.js on frames before detection
     this.detectWidth = detectWidth;
     this.onMarkers = onMarkers || (() => {});
+    this.getHint = getHint || (() => null); // {lockId, near} while a card is locked, in detect-frame pixels
     this.onError = onError || ((e) => console.error(e));
     this.worker = null;
     this.stream = null; // MediaStream for UI <video> elements (camera or sim)
@@ -142,7 +143,7 @@ export class Detector {
     const data = this.gctx.getImageData(0, 0, w, h).data;
     this.busy = true;
     this._sentAt = performance.now();
-    this.worker.postMessage({ type: "frame", width: w, height: h, buffer: data.buffer }, [data.buffer]);
+    this.worker.postMessage({ type: "frame", width: w, height: h, buffer: data.buffer, hint: this.getHint() }, [data.buffer]);
   }
 
   _onResult(m) {
