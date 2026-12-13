@@ -22,15 +22,15 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
     let args: Vec<String> = std::env::args().skip(1).collect();
     let path = config::config_path(&home, &args);
     let mut loaded = config::load(&path, &home)?;
-    loaded.debug_sim = std::env::var("MOVIE_CARDS_SIM").ok().and_then(|s| s.trim().parse().ok());
+    loaded.debug_sim = std::env::var("KINOKID_SIM").ok().and_then(|s| s.trim().parse().ok());
     println!(
-        "[movie-cards] config {} · {} movies · {} warnings",
+        "[kinokid] config {} · {} movies · {} warnings",
         path.display(),
         loaded.movies.len(),
         loaded.warnings.len()
     );
     for w in &loaded.warnings {
-        println!("[movie-cards]   warning: {w}");
+        println!("[kinokid]   warning: {w}");
     }
 
     // posters go through asset://, videos through movie:// (stream.rs)
@@ -82,7 +82,7 @@ fn save_cards(html: String, state: State<AppState>) -> Result<String, String> {
 /// Playlist session state (episode list, seed, position) lives in the OS temp folder: it only
 /// has to survive until later the same day. The UI decides whether a saved one still applies.
 fn session_file(id: u32) -> std::path::PathBuf {
-    std::env::temp_dir().join("movie-cards").join(format!("session-{id}.json"))
+    std::env::temp_dir().join("kinokid").join(format!("session-{id}.json"))
 }
 
 #[tauri::command]
@@ -144,9 +144,9 @@ pub fn run() {
             PermissionKind::Camera => PermissionResponse::Allow,
             _ => PermissionResponse::Default,
         })
-        .on_page_load(|_, p| println!("[movie-cards] page {:?} {}", p.event(), p.url()))
+        .on_page_load(|_, p| println!("[kinokid] page {:?} {}", p.event(), p.url()))
         .setup(|_app| {
-            println!("[movie-cards] starting");
+            println!("[kinokid] starting");
             #[cfg(target_os = "linux")]
             if let Some(w) = _app.get_webview_window("main") {
                 enable_linux_camera(&w);
@@ -163,5 +163,5 @@ pub fn run() {
             clear_session
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Movie Cards");
+        .expect("error while running Kinokid");
 }

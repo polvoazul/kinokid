@@ -16,9 +16,9 @@ const LAST_EPISODE_BREAK_MS = 6000;
 
 const $ = (sel, root) => root.querySelector(sel);
 const store = {
-  get: (k, d = null) => { try { const v = localStorage.getItem("mc:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set: (k, v) => { try { localStorage.setItem("mc:" + k, JSON.stringify(v)); } catch {} },
-  del: (k) => { try { localStorage.removeItem("mc:" + k); } catch {} },
+  get: (k, d = null) => { try { const v = localStorage.getItem("kk:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem("kk:" + k, JSON.stringify(v)); } catch {} },
+  del: (k) => { try { localStorage.removeItem("kk:" + k); } catch {} },
 };
 
 const BATHROOM_FADE_MS = 3000; // keep in step with #bathroom's transition in styles.css

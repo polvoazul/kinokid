@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Movie Cards",
+  "productName": "Kinokid",
   "version": "0.1.0",
-  "identifier": "app.moviecards.player",
+  "identifier": "app.kinokid.player",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Movie Cards",
+        "title": "Kinokid",
         "width": 1280,
         "height": 800,
         "minWidth": 800,
@@ -23,7 +23,7 @@
     ],
     "security": {
       "csp": null,
-      "assetProtocol": { "enable": true, "scope": ["$HOME/MovieCards/**"] }
+      "assetProtocol": { "enable": true, "scope": ["$HOME/Kinokid/**"] }
     }
   },
   "bundle": {

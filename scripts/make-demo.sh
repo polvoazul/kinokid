@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Generates short H.264/AAC test clips for the browser demo (public/demo) and,
-# with an argument, a complete demo MovieCards folder you can point the app at:
+# with an argument, a complete demo Kinokid folder you can point the app at:
 #   scripts/make-demo.sh                 -> public/demo/*.mp4
-#   scripts/make-demo.sh /tmp/mc-demo    -> /tmp/mc-demo/{config.toml,movies,posters}
-#   npm run tauri dev -- -- /tmp/mc-demo/config.toml
+#   scripts/make-demo.sh /tmp/kinokid-demo    -> /tmp/kinokid-demo/{config.toml,movies,posters}
+#   npm run tauri dev -- -- /tmp/kinokid-demo/config.toml
 set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v ffmpeg >/dev/null || { echo "needs ffmpeg"; exit 1; }
@@ -48,5 +48,5 @@ title = "Missing Movie"
 file = "movies/nope.mp4"
 emoji = "🦖"
 TOML
-  echo "demo MovieCards folder -> $D"
+  echo "demo Kinokid folder -> $D"
 fi

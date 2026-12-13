@@ -1,5 +1,5 @@
 {
-  "_note": "Only used when the UI runs in a plain browser (npm run dev). The app reads ~/MovieCards/config.json.",
+  "_note": "Only used when the UI runs in a plain browser (npm run dev). The app reads ~/Kinokid/config.json.",
   "configPath": "(browser demo)",
   "moviesDir": "demo/",
   "settings": {

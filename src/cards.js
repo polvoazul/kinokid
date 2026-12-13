@@ -23,7 +23,7 @@ export function cardsHtml(movies, svgs, { posterSrc, colorOf, dictionary }) {
     .join("");
 
   return `<!doctype html>
-<html><head><meta charset="utf-8"><title>Movie Cards – print me</title>
+<html><head><meta charset="utf-8"><title>Kinokid – print me</title>
 <style>
   @page { size: A4 portrait; margin: 8mm; }
   * { box-sizing: border-box; }

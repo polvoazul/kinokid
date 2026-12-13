@@ -139,7 +139,7 @@ pub mod tests {
     }
 
     fn write(name: &str, bytes: &[u8]) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("mc-media-{}-{name}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("kinokid-media-{}-{name}", std::process::id()));
         std::fs::write(&p, bytes).unwrap();
         p
     }
@@ -210,10 +210,10 @@ pub mod tests {
         assert!(hev1_tag_offsets(&write("junk.mp4", b"not a video at all")).unwrap_or_default().is_empty());
     }
 
-    /// MC_HEV1_FILE=/path/to/a/hev1/movie.mp4 npm run test:rust — checks a real download
+    /// KINOKID_HEV1_FILE=/path/to/a/hev1/movie.mp4 npm run test:rust — checks a real download
     #[test]
     fn finds_hev1_in_a_real_file_if_given() {
-        let Ok(p) = std::env::var("MC_HEV1_FILE") else { return };
+        let Ok(p) = std::env::var("KINOKID_HEV1_FILE") else { return };
         let tags = hev1_tag_offsets(Path::new(&p)).unwrap();
         assert!(!tags.is_empty(), "no hev1 tag found in {p}");
         let mut f = File::open(&p).unwrap();

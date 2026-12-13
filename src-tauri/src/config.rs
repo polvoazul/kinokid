@@ -1,7 +1,7 @@
 //! Config file loading: card id -> movie (one file, several files, or folders).
 //!
-//! Config path: first CLI arg (`movie-cards path/to/config.toml`), else
-//! `~/MovieCards/config.toml` (created from the example if missing).
+//! Config path: first CLI arg (`kinokid path/to/config.toml`), else
+//! `~/Kinokid/config.toml` (created from the example if missing).
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -31,6 +31,8 @@ struct RawConfig {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all(deserialize = "snake_case", serialize = "camelCase"), default, deny_unknown_fields)]
 pub struct Settings {
+    /// Big title on the card screen, and the window title.
+    pub title: String,
     /// js-aruco2 dictionary name. ARUCO_4X4_1000 == OpenCV DICT_4X4_50/100/250/1000 ids.
     pub dictionary: String,
     /// How many full turns of the card launch the movie.
@@ -55,6 +57,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            title: "Kinokid".into(),
             dictionary: "ARUCO_4X4_1000".into(),
             spin_turns: 0.5,
             fullscreen: true,
@@ -188,7 +191,7 @@ pub struct BathroomBreak {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadedConfig {
-    /// Set from MOVIE_CARDS_SIM=<card id>: fake a card spin at startup (demo/testing).
+    /// Set from KINOKID_SIM=<card id>: fake a card spin at startup (demo/testing).
     pub debug_sim: Option<u32>,
     pub config_path: String,
     pub movies_dir: String,
@@ -197,11 +200,11 @@ pub struct LoadedConfig {
     pub warnings: Vec<String>,
 }
 
-/// Where the config lives: the first non-flag CLI arg, else `~/MovieCards/config.toml`.
+/// Where the config lives: the first non-flag CLI arg, else `~/Kinokid/config.toml`.
 pub fn config_path(home: &Path, args: &[String]) -> PathBuf {
     match args.iter().find(|a| !a.starts_with('-') && !a.trim().is_empty()) {
         Some(p) => expand(p, home, &std::env::current_dir().unwrap_or_default()),
-        None => home.join("MovieCards").join("config.toml"),
+        None => home.join("Kinokid").join("config.toml"),
     }
 }
 
@@ -466,12 +469,12 @@ mod tests {
         let args = vec!["-psn_0_123".to_string(), "/c/x.toml".into()];
         assert_eq!(config_path(home, &args), PathBuf::from("/c/x.toml"));
         assert_eq!(config_path(home, &["~/m.toml".into()]), PathBuf::from("/h/m.toml"));
-        assert_eq!(config_path(home, &[]), PathBuf::from("/h/MovieCards/config.toml"));
+        assert_eq!(config_path(home, &[]), PathBuf::from("/h/Kinokid/config.toml"));
     }
 
     #[test]
     fn loads_and_resolves() {
-        let dir = std::env::temp_dir().join(format!("movie-cards-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kinokid-test-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("show")).unwrap();
         fs::write(dir.join("a.mp4"), b"").unwrap();
@@ -544,6 +547,8 @@ files = ["nope.mp4"]
         assert_eq!(parse_duration("1.5h").unwrap(), 5400.0);
         assert!(parse_duration("5x").is_err() && parse_duration("m").is_err() && parse_duration("-1").is_err());
         let st = |t: &str| toml::from_str::<RawConfig>(&format!("[settings]\n{t}")).map(|r| r.settings);
+        assert_eq!(st("title = \"Helio's Kinokid\"").unwrap().title, "Helio's Kinokid");
+        assert_eq!(Settings::default().title, "Kinokid");
         let s = st("end_screen_timeout = \"5m\"\nseek_seconds = \"30s\"").unwrap();
         assert_eq!((s.end_screen_timeout, s.seek_seconds), (300, 30.0));
         assert_eq!(st("end_screen_timeout = 45").unwrap().end_screen_timeout, 45);
@@ -552,7 +557,7 @@ files = ["nope.mp4"]
 
     #[test]
     fn playlists_load_and_share_ids_with_movies() {
-        let dir = std::env::temp_dir().join(format!("mc-pl-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kinokid-pl-{}", std::process::id()));
         fs::create_dir_all(dir.join("tj")).unwrap();
         for f in ["tj/e1.mp4", "tj/e2.mp4", "m.mp4"] {
             fs::write(dir.join(f), crate::media::tests::fake_mp4(600, 1200 * 600)).unwrap();

@@ -1,11 +1,11 @@
 [package]
-name = "movie-cards"
+name = "kinokid"
 version = "0.1.0"
 description = "Pick a movie by showing a card to the camera"
 edition = "2021"
 
 [lib]
-name = "movie_cards_lib"
+name = "kinokid_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

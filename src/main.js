@@ -1,5 +1,5 @@
 import "./styles.css";
-import { loadConfig, log, loadSession, saveSession, clearSession, saveCards, openConfigFolder, setFullscreen, isFullscreen, posterFileSrc, inTauri } from "./config.js";
+import { loadConfig, log, loadSession, saveSession, clearSession, saveCards, openConfigFolder, setFullscreen, isFullscreen, setWindowTitle, posterFileSrc, inTauri } from "./config.js";
 import { Detector } from "./detector.js";
 import { CardTracker } from "./tracker.js";
 import { Selector } from "./selector.js";
@@ -19,7 +19,7 @@ let detector = null;
 let tracker = new CardTracker();
 let mode = "boot"; // boot | selector | player | end
 let simulating = false;
-let demoOnly = false; // MOVIE_CARDS_SIM / ?sim=: never touch the real camera
+let demoOnly = false; // KINOKID_SIM / ?sim=: never touch the real camera
 let simulatedOnce = false;
 let demoIndex = 0;
 
@@ -59,6 +59,9 @@ async function boot() {
 }
 
 function applyConfig() {
+  const title = config.settings.title || "Kinokid";
+  $("#hello h1").textContent = `🎬 ${title}`;
+  setWindowTitle(title);
   selector.setConfig(config);
   player.setSettings(config.settings);
   tracker = new CardTracker();

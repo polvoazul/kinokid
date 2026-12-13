@@ -5,6 +5,7 @@ import { invoke, convertFileSrc, isTauri } from "@tauri-apps/api/core";
 export const inTauri = isTauri();
 
 const DEFAULT_SETTINGS = {
+  title: "Kinokid",
   dictionary: "ARUCO_4X4_1000",
   spinTurns: 0.5,
   fullscreen: true,
@@ -64,6 +65,15 @@ export async function setFullscreen(on) {
   }
 }
 
+export async function setWindowTitle(title) {
+  document.title = title;
+  if (!inTauri) return;
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().setTitle(title);
+  } catch {}
+}
+
 export async function isFullscreen() {
   if (inTauri) {
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
@@ -83,7 +93,7 @@ export function posterFileSrc(movie) {
 
 export async function loadSession(id) {
   try {
-    const text = inTauri ? await invoke("load_session", { id }) : localStorage.getItem(`mc:session:${id}`);
+    const text = inTauri ? await invoke("load_session", { id }) : localStorage.getItem(`kk:session:${id}`);
     return text ? JSON.parse(text) : null;
   } catch {
     return null;
@@ -93,10 +103,10 @@ export async function loadSession(id) {
 export function saveSession(id, state) {
   const text = JSON.stringify(state);
   if (inTauri) return invoke("save_session", { id, state: text }).catch(() => {});
-  try { localStorage.setItem(`mc:session:${id}`, text); } catch {}
+  try { localStorage.setItem(`kk:session:${id}`, text); } catch {}
 }
 
 export function clearSession(id) {
   if (inTauri) return invoke("clear_session", { id }).catch(() => {});
-  try { localStorage.removeItem(`mc:session:${id}`); } catch {}
+  try { localStorage.removeItem(`kk:session:${id}`); } catch {}
 }

@@ -1,4 +1,4 @@
-# 🎬 Movie Cards
+# 🎬 Kinokid
 
 A movie player for a 5-year-old: hold a printed card up to the camera, **spin it once**, and its movie plays.
 
@@ -15,7 +15,7 @@ npm install
 npm run tauri dev
 ```
 
-On the first run the app creates `~/MovieCards/config.toml` from [config.example.toml](config.example.toml) and opens the grown-up panel. Put movies and posters in `~/MovieCards/`, edit the config, then press **Ctrl+R**.
+On the first run the app creates `~/Kinokid/config.toml` from [config.example.toml](config.example.toml) and opens the grown-up panel. Put movies and posters in `~/Kinokid/`, edit the config, then press **Ctrl+R**.
 
 ### Config
 
@@ -53,7 +53,7 @@ emoji = "🐶"
 | `settings.seek_seconds` | Arrow-key seek step; same duration format. |
 | `settings.countdown`, `mirror_camera`, `fullscreen` | Self-explanatory |
 
-Unknown keys are reported as errors, so typos don't get silently ignored. The config path is the first command-line argument (`movie-cards path/to/config.toml`); without one it's `~/MovieCards/config.toml`.
+Unknown keys are reported as errors, so typos don't get silently ignored. The config path is the first command-line argument (`kinokid path/to/config.toml`); without one it's `~/Kinokid/config.toml`.
 
 **Formats:** MP4 (H.264/AAC) works on both macOS and Linux. WebM also works. MKV/AVI won't play on macOS.
 
@@ -72,7 +72,7 @@ Press **Ctrl+P**: the app writes `cards.html` next to the config and opens it in
 | | Esc (twice) | Stop. The double press guards against little hands. |
 | Selector | digits + Enter | Play card N without a card |
 | Anywhere | Ctrl+H | Grown-up panel: config, warnings, movie list |
-| | Ctrl+R / Ctrl+P / Ctrl+O | Reload config / print cards / open the MovieCards folder |
+| | Ctrl+R / Ctrl+P / Ctrl+O | Reload config / print cards / open the Kinokid folder |
 | | Ctrl+D | Demo: fakes a card being spun (no camera or printed card needed) |
 | | Ctrl+F or F11 | Toggle fullscreen |
 
@@ -94,8 +94,8 @@ npm run test:js / test:rust       # one side only
 # `tauri build --debug`, and the two keep forcing each other to recompile Tauri.
 npm run dev                       # UI in a browser at http://localhost:1420 (uses public/demo/config.json)
                                   #   ?sim=2 fakes card 2 being spun
-scripts/make-demo.sh /tmp/mc-demo # test clips + a demo MovieCards folder
-MOVIE_CARDS_SIM=2 npm run tauri dev -- -- /tmp/mc-demo/config.toml
+scripts/make-demo.sh /tmp/kinokid-demo # test clips + a demo Kinokid folder
+KINOKID_SIM=2 npm run tauri dev -- -- /tmp/kinokid-demo/config.toml
 ```
 
 UI events (`card found`, `launch`, `playing`, `can't play …`) are printed to the app's stdout.

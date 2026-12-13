@@ -36,7 +36,7 @@ impl Library {
         }
         let t = crate::media::hev1_tag_offsets(path).unwrap_or_default();
         if !t.is_empty() {
-            println!("[movie-cards] {} is tagged hev1: serving it as hvc1", path.display());
+            println!("[kinokid] {} is tagged hev1: serving it as hvc1", path.display());
         }
         self.tags.lock().unwrap().insert(path.to_path_buf(), t.clone());
         t
@@ -45,14 +45,14 @@ impl Library {
     pub fn handle(&self, req: &Request<Vec<u8>>) -> Response<Vec<u8>> {
         let path = PathBuf::from(percent_decode(req.uri().path().strip_prefix('/').unwrap_or("")));
         if !self.allowed.lock().unwrap().contains(&path) {
-            println!("[movie-cards] movie:// refused (not in the config): {}", path.display());
+            println!("[kinokid] movie:// refused (not in the config): {}", path.display());
             return status(StatusCode::FORBIDDEN);
         }
         let range = req.headers().get(header::RANGE).and_then(|v| v.to_str().ok()).map(str::to_owned);
         match serve(&path, range.as_deref(), &self.tags_for(&path)) {
             Ok(r) => r,
             Err(e) => {
-                println!("[movie-cards] movie:// {}: {e}", path.display());
+                println!("[kinokid] movie:// {}: {e}", path.display());
                 status(StatusCode::INTERNAL_SERVER_ERROR)
             }
         }
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn serves_ranges_with_the_tag_patched() {
-        let p = std::env::temp_dir().join(format!("mc-stream-{}.mp4", std::process::id()));
+        let p = std::env::temp_dir().join(format!("kinokid-stream-{}.mp4", std::process::id()));
         let mut bytes = vec![0u8; 64];
         bytes[20..24].copy_from_slice(b"hev1");
         std::fs::write(&p, &bytes).unwrap();

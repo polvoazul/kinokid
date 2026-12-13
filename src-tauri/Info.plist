@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Movie Cards looks at the camera to see which movie card you are holding.</string>
+  <string>Kinokid looks at the camera to see which movie card you are holding.</string>
 </dict>
 </plist>

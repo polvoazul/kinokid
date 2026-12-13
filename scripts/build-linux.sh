@@ -8,16 +8,16 @@ ARCH="${1:-amd64}"
 case "$ARCH" in amd64|arm64) ;; *) echo "arch must be amd64 or arm64"; exit 1 ;; esac
 cd "$(dirname "$0")/.."
 
-IMAGE="movie-cards-build:$ARCH"
+IMAGE="kinokid-build:$ARCH"
 docker buildx build --platform "linux/$ARCH" -f docker/linux.Dockerfile -t "$IMAGE" --load docker
 
 # node_modules and target/ live in named volumes: the host (macOS) copies have
 # native binaries for the wrong OS, and keeping them makes rebuilds incremental.
 docker run --rm --platform "linux/$ARCH" \
   -v "$PWD":/app \
-  -v "movie-cards-node-modules-$ARCH":/app/node_modules \
-  -v "movie-cards-target-$ARCH":/app/src-tauri/target \
-  -v "movie-cards-cargo-$ARCH":/usr/local/cargo/registry \
+  -v "kinokid-node-modules-$ARCH":/app/node_modules \
+  -v "kinokid-target-$ARCH":/app/src-tauri/target \
+  -v "kinokid-cargo-$ARCH":/usr/local/cargo/registry \
   "$IMAGE" bash -euo pipefail -c "
     npm ci --no-audit --no-fund
     npx tauri build --bundles appimage,deb

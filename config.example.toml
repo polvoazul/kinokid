@@ -1,4 +1,4 @@
-# Movie Cards config: card number -> movie.
+# Kinokid config: card number -> movie.
 # Paths are relative to movies_dir (default: this file's folder). "~/" works.
 # `files` can list video files and/or folders; a folder plays all its videos
 # in name order (ep2 before ep10), like a playlist.
@@ -6,6 +6,7 @@
 movies_dir = "."
 
 [settings]
+title = "Kinokid"              # big title on the card screen (e.g. "Helio's Kinokid")
 dictionary = "ARUCO_4X4_1000"  # same ids as OpenCV DICT_4X4_50/100/250/1000
 spin_turns = 0.5               # card turns to start the movie (the poster always shows one full turn)
 fullscreen = true
