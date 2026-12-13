@@ -1,10 +1,10 @@
-// Frame source (camera or simulated card) -> ArUco worker -> onMarkers(markers, w, h).
+// Frame source (camera or simulated card) -> ArUco worker -> onMarkers(markers, w, h, squares).
 // The worker is the only ArUco-specific piece; swap it to change fiducial systems.
 
 const MAX_FPS = 20;
 
 export class Detector {
-  constructor({ dictionary = "ARUCO_4X4_1000", detectWidth = 640, cleanUp = false, onMarkers, onError } = {}) {
+  constructor({ dictionary = "ARUCO_4X4_50", detectWidth = 640, cleanUp = false, onMarkers, onError } = {}) {
     this.dictionary = dictionary;
     this.cleanUp = cleanUp; // run public/sanitize.js on frames before detection
     this.detectWidth = detectWidth;
@@ -150,7 +150,7 @@ export class Detector {
     this.lastMs = m.ms;
     if (!this.running) return;
     try {
-      this.onMarkers(m.markers, m.width, m.height);
+      this.onMarkers(m.markers, m.width, m.height, m.squares || []);
     } catch (e) {
       this.onError(e);
     }

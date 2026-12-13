@@ -8,6 +8,8 @@ use tauri::{AppHandle, Manager, State};
 #[derive(Default)]
 struct AppState {
     config_path: Mutex<Option<PathBuf>>,
+    /// KINOKID_RECORD session folder, once created
+    record_dir: Mutex<Option<PathBuf>>,
 }
 
 fn home(app: &AppHandle) -> Result<PathBuf, String> {
@@ -23,6 +25,7 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
     let path = config::config_path(&home, &args);
     let mut loaded = config::load(&path, &home)?;
     loaded.debug_sim = std::env::var("KINOKID_SIM").ok().and_then(|s| s.trim().parse().ok());
+    loaded.debug_record = start_recording(&state)?.map(|p| p.to_string_lossy().into_owned());
     println!(
         "[kinokid] config {} · {} movies · {} warnings",
         path.display(),
@@ -104,6 +107,53 @@ fn clear_session(id: u32) {
     let _ = std::fs::remove_file(session_file(id));
 }
 
+/// KINOKID_RECORD=<folder>: a new <folder>/<unix time> per launch, for the detector's
+/// frames (record_frame) and frames.jsonl (record_log). Replay with scripts/replay.mjs.
+fn start_recording(state: &State<AppState>) -> Result<Option<PathBuf>, String> {
+    let mut dir = state.record_dir.lock().unwrap();
+    if dir.is_none() {
+        let Some(root) = std::env::var_os("KINOKID_RECORD").filter(|s| !s.is_empty()) else {
+            return Ok(None);
+        };
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        let d = PathBuf::from(root).join(secs.to_string());
+        std::fs::create_dir_all(&d).map_err(|e| format!("KINOKID_RECORD {}: {e}", d.display()))?;
+        println!("[kinokid] recording frames to {}", d.display());
+        *dir = Some(d);
+    }
+    Ok(dir.clone())
+}
+
+fn record_path(state: &State<AppState>, name: &str) -> Result<PathBuf, String> {
+    // names come from the UI: plain file names only
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_') || name.starts_with('.') {
+        return Err(format!("bad record file name {name:?}"));
+    }
+    let dir = state.record_dir.lock().unwrap();
+    Ok(dir.as_ref().ok_or("not recording (set KINOKID_RECORD)")?.join(name))
+}
+
+/// Raw body = file bytes; header x-name = file name.
+#[tauri::command]
+fn record_frame(request: tauri::ipc::Request, state: State<AppState>) -> Result<(), String> {
+    let name = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("");
+    let path = record_path(&state, name)?;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("record_frame wants raw bytes".into());
+    };
+    std::fs::write(path, bytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn record_log(lines: String, state: State<AppState>) -> Result<(), String> {
+    use std::io::Write;
+    let path = record_path(&state, "frames.jsonl")?;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).map_err(|e| e.to_string())?;
+    f.write_all(lines.as_bytes()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn ui_log(msg: String) {
     println!("[ui] {msg}");
@@ -162,7 +212,9 @@ pub fn run() {
             ui_log,
             load_session,
             save_session,
-            clear_session
+            clear_session,
+            record_frame,
+            record_log
         ])
         .run(tauri::generate_context!())
         .expect("error while running Kinokid");

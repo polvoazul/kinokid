@@ -6,7 +6,7 @@ export const inTauri = isTauri();
 
 const DEFAULT_SETTINGS = {
   title: "Kinokid",
-  dictionary: "ARUCO_4X4_1000",
+  dictionary: "ARUCO_4X4_50",
   spinTurns: 0.5,
   fullscreen: true,
   resume: true,

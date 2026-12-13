@@ -2,6 +2,7 @@ import "./styles.css";
 import { loadConfig, log, loadSession, saveSession, clearSession, saveCards, openConfigFolder, setFullscreen, isFullscreen, setWindowTitle, posterFileSrc, inTauri } from "./config.js";
 import { Detector } from "./detector.js";
 import { CardTracker } from "./tracker.js";
+import { Recorder } from "./recorder.js";
 import { Selector } from "./selector.js";
 import { Player } from "./player.js";
 import { TheEnd } from "./theend.js";
@@ -17,6 +18,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 let config = null;
 let detector = null;
 let tracker = new CardTracker();
+let recorder = new Recorder(null); // KINOKID_RECORD
 let mode = "boot"; // boot | selector | player | end
 let simulating = false;
 let demoOnly = false; // KINOKID_SIM / ?sim=: never touch the real camera
@@ -46,6 +48,9 @@ async function boot() {
     return fatal(`Couldn't load the config: ${e}`);
   }
   applyConfig();
+  // once per launch: a config reload must not restart numbering and overwrite frames
+  recorder = new Recorder(config.debugRecord);
+  if (recorder.enabled) log(`recording spins to ${config.debugRecord}`);
   log(`config loaded: ${config.movies.length} movies, ${config.warnings.length} warnings`);
   log(`origin ${location.origin} secure=${window.isSecureContext} camera-api=${!!navigator.mediaDevices}`);
   if (config.settings.fullscreen) setFullscreen(true).catch(() => {});
@@ -84,13 +89,64 @@ async function initDetector() {
   }
 }
 
-function onMarkers(markers, w, h) {
+// How the current card was tracked, logged when it launches or is lost:
+// frames by decoded id / bare square / not seen, readings rejected as glitches,
+// the longest stretch without a sighting, and the detector's speed.
+let trackStats = null;
+function logTrackStats() {
+  const s = trackStats;
+  if (!s) return;
+  const secs = (performance.now() - s.t0) / 1000;
+  const frames = s.id + s.square + s.missed;
+  log(
+    `tracking #${s.card}: ${s.id} id, ${s.square} square, ${s.missed} missed, ${s.rejected} rejected` +
+      ` · longest gap ${Math.round(s.gap)} ms · ${(frames / secs).toFixed(1)} fps, detect ${Math.round(s.ms / Math.max(1, frames))} ms`,
+  );
+  trackStats = null;
+  recorder.end();
+}
+
+function onMarkers(markers, w, h, squares = []) {
   if (mode !== "selector") return;
-  selector.drawMarkers(markers, w, h);
-  for (const evt of tracker.update(markers, performance.now())) {
-    if (evt.type !== "spin") log(`card ${evt.type} #${evt.id}`);
+  let locked = null; // the outline the active card was followed by this frame, if only a square
+  let seen = false;
+  const now = performance.now();
+  const events = tracker.update(markers, now, squares);
+  const wasRecording = recorder.active; // so the frame a card is lost in is kept too
+  for (const evt of events) {
+    if (evt.type === "spin") {
+      seen = true;
+      if (trackStats) {
+        trackStats[evt.via]++;
+        if (!evt.ok) trackStats.rejected++;
+      }
+      if (evt.via === "square") locked = evt.quad;
+    } else {
+      if (evt.type === "lost") logTrackStats();
+      log(`card ${evt.type} #${evt.id}${evt.marker ? ` (bit errors ${evt.marker.dist ?? "?"})` : ""}`);
+      if (evt.type === "found") {
+        trackStats = { card: evt.id, id: 0, square: 0, missed: 0, rejected: 0, gap: 0, ms: 0, t0: now, last: now };
+        seen = true;
+        const s = config.settings;
+        recorder.begin({ card: evt.id, dictionary: s.dictionary, cleanUp: !!s.cleanUpFrames, detectWidth: detector.detectWidth });
+      }
+    }
     selector.handle(evt);
   }
+  if (trackStats) {
+    trackStats.ms += detector.lastMs;
+    if (seen) {
+      trackStats.gap = Math.max(trackStats.gap, now - trackStats.last);
+      trackStats.last = now;
+    } else trackStats.missed++;
+  }
+  if (wasRecording || recorder.active) {
+    recorder.frame(detector.grab, {
+      t: Math.round(now), w, h, ms: Math.round(detector.lastMs), markers, squares,
+      events: events.map(({ type, id, turns, via, ok }) => ({ type, id, turns, via, ok })),
+    }, true);
+  }
+  selector.drawMarkers(markers, w, h, { squares, locked });
 }
 
 async function startCamera() {
@@ -111,6 +167,7 @@ async function goSelector() {
   mode = "selector";
   theEnd.hide();
   tracker.reset();
+  trackStats = null;
   selector.show();
   if (demoOnly) {
     // test/demo mode: fake the card spin once per launch, then just sit on the selector
@@ -128,6 +185,7 @@ function savePlaying({ position, lastEpShown, breaksShown }) {
 }
 
 async function startMovie(movie) {
+  logTrackStats();
   log("launch", movie.title, `${movie.fileUrls.length} file(s)`);
   mode = "player";
   simulating = false;
@@ -161,6 +219,7 @@ async function simulate(id) {
   if (mode !== "selector") return;
   simulating = true;
   tracker.reset();
+  trackStats = null;
   log("simulating card", id);
   try {
     await detector.startSim(id);

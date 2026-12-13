@@ -45,7 +45,7 @@ emoji = "🐶"
 | `file` / `files` | Video files and/or folders |
 | `poster` | Optional. Without one, a coloured card with `emoji` and the title is drawn (`color` sets its colour). |
 | `shuffle` | Shuffle the playlist each time |
-| `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_1000`, the same ids as OpenCV `DICT_4X4_50/100/250/1000`. |
+| `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_50` (card ids 0–49). `ARUCO_4X4_100`/`250`/`1000` allow more cards with the same ids, as in OpenCV `DICT_4X4_*`, but their codes are closer together, so a smudged card is likelier to read as another one. |
 | `settings.spin_turns` | Card turns needed to launch (default `0.5`). The poster animation always does one full turn. |
 | `settings.resume` | Remember position and episode per movie (default `true`) |
 | `settings.end_screen_timeout` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
@@ -98,6 +98,18 @@ scripts/make-demo.sh /tmp/kinokid-demo # test clips + a demo Kinokid folder
 KINOKID_SIM=2 npm run tauri dev -- -- /tmp/kinokid-demo/config.toml
 ```
 
-UI events (`card found`, `launch`, `playing`, `can't play …`) are printed to the app's stdout.
+UI events (`card found`, `launch`, `playing`, `can't play …`) are printed to the app's stdout, plus one `tracking #N: … id, … square, … missed` line per card with how it was followed.
 
-Layout: `src-tauri/src/config.rs` (TOML config + path resolution), `src/tracker.js` (detections → found/spin/lost; detector-agnostic), `public/aruco-worker.js` (the only ArUco-specific code; swap it to try other fiducials), `src/selector.js`, `src/player.js`, `src/theend.js`, `src/sound.js` (synthesised sound effects, no audio assets).
+### Card tracking
+
+Once a card is found the tracker locks on: it keeps reading ids (another card held steadily takes over), and when the card's id can't be read it follows the bare square outline near where the card was. Rotation is predicted from the spin speed, which keeps turns counting through dropouts and settles a square's quarter-turn ambiguity. The camera bubble shows it: solid green = id read, dashed yellow = following the square only, faint white = other squares seen.
+
+To debug tracking with real spins, record them and replay offline:
+
+```bash
+KINOKID_RECORD=~/tmp/kk-rec ./src-tauri/target/debug/kinokid demo/config.toml   # saves frames from found to launch/lost
+node scripts/replay.mjs ~/tmp/kk-rec/<launch time> -v      # rerun detection + tracker, frame by frame
+node scripts/replay.mjs <folder> --tracker '{"squareOnlyMs":4000}'   # try tracker settings
+```
+
+Layout: `src-tauri/src/config.rs` (TOML config + path resolution), `src/tracker.js` (detections → found/spin/lost; detector-agnostic) with `src/angleFilter.js` (spin prediction) and `src/quad.js` (outline geometry, square matching), `public/aruco-detect.js` + `public/aruco-dicts.js` (the only ArUco-specific code, shared by `public/aruco-worker.js` and the replay; swap them to try other fiducials), `src/recorder.js` (`KINOKID_RECORD`), `src/selector.js`, `src/player.js`, `src/theend.js`, `src/sound.js` (synthesised sound effects, no audio assets).

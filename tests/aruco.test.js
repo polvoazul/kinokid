@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { markerAngle, wrapAngle } from "../src/tracker.js";
-import { Sanitize } from "./load-sanitize.js";
+import { Sanitize } from "./load-public.js";
 
 const require = createRequire(import.meta.url);
 const { AR } = require("js-aruco2");
@@ -36,7 +36,7 @@ function render(id, angle, { W = 480, H = 360, size = 150, dict }) {
 }
 
 test("decodes 4x4 markers at all rotations with consistent angle", () => {
-  const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000" });
+  const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000", maxHammingDistance: 1 }); // as the worker sets it
   for (const id of [0, 1, 7, 42, 99]) {
     let base = null;
     for (let deg = 0; deg < 360; deg += 30) {
@@ -53,7 +53,7 @@ test("decodes 4x4 markers at all rotations with consistent angle", () => {
 });
 
 test("clean-up keeps printed markers readable at all rotations", () => {
-  const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000" });
+  const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000", maxHammingDistance: 1 }); // as the worker sets it
   for (const id of [0, 1, 7, 42, 99]) {
     for (let k = 0; k < 12; k++) {
       const img = Sanitize.clean(render(id, (k * Math.PI) / 6, { dict: det.dictionary }));

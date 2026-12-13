@@ -100,7 +100,13 @@ export class Selector {
     }
   }
 
-  drawMarkers(markers, w, h) {
+  /**
+   * Debug outlines in the camera bubble:
+   *   solid green / orange  marker decoded (known / unknown card)
+   *   dashed yellow         active card followed by its bare square (id not read)
+   *   faint white           other squares seen, unused
+   */
+  drawMarkers(markers, w, h, { squares = [], locked = null } = {}) {
     const c = this.el.bubbleCanvas;
     const cw = c.clientWidth, ch = c.clientHeight;
     if (!cw) return;
@@ -110,16 +116,23 @@ export class Selector {
     ctx.clearRect(0, 0, cw, ch);
     const s = Math.max(cw / w, ch / h); // object-fit: cover
     const ox = (cw - w * s) / 2, oy = (ch - h * s) / 2;
-    for (const m of markers) {
-      const known = this.byId && this.byId.has(m.id);
-      ctx.strokeStyle = known ? "#3bceac" : "#ff8c42";
-      ctx.lineWidth = 5;
+    const outline = (corners, color, width, dash = []) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
       ctx.lineJoin = "round";
+      ctx.setLineDash(dash);
       ctx.beginPath();
-      m.corners.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, ox + p.x * s, oy + p.y * s));
+      corners.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, ox + p.x * s, oy + p.y * s));
       ctx.closePath();
       ctx.stroke();
+    };
+    for (const q of squares) if (q !== locked) outline(q, "rgba(255,255,255,0.35)", 1);
+    for (const m of markers) {
+      const known = this.byId && this.byId.has(m.id);
+      outline(m.corners, known ? "#3bceac" : "#ff8c42", 5);
     }
+    if (locked) outline(locked, "#ffd23f", 5, [10, 7]);
+    ctx.setLineDash([]);
   }
 
   // ---- keyboard (parent shortcuts) -----------------------------------------

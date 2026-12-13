@@ -33,7 +33,8 @@ struct RawConfig {
 pub struct Settings {
     /// Big title on the card screen, and the window title.
     pub title: String,
-    /// js-aruco2 dictionary name. ARUCO_4X4_1000 == OpenCV DICT_4X4_50/100/250/1000 ids.
+    /// ArUco dictionary name: a js-aruco2 one, or ARUCO_4X4_50/100/250 (the first N codes of
+    /// ARUCO_4X4_1000, like OpenCV DICT_4X4_50/100/250/1000, so ids match across them).
     pub dictionary: String,
     /// How many full turns of the card launch the movie.
     pub spin_turns: f64,
@@ -58,7 +59,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             title: "Kinokid".into(),
-            dictionary: "ARUCO_4X4_1000".into(),
+            dictionary: "ARUCO_4X4_50".into(),
             spin_turns: 0.5,
             fullscreen: true,
             resume: true,
@@ -193,6 +194,8 @@ pub struct BathroomBreak {
 pub struct LoadedConfig {
     /// Set from KINOKID_SIM=<card id>: fake a card spin at startup (demo/testing).
     pub debug_sim: Option<u32>,
+    /// Set from KINOKID_RECORD=<folder>: the session folder camera frames are saved into.
+    pub debug_record: Option<String>,
     pub config_path: String,
     pub movies_dir: String,
     pub settings: Settings,
@@ -341,6 +344,7 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
 
     Ok(LoadedConfig {
         debug_sim: None,
+        debug_record: None,
         config_path: path.to_string_lossy().into_owned(),
         movies_dir: movies_dir.to_string_lossy().into_owned(),
         settings: raw.settings,
@@ -511,7 +515,7 @@ files = ["nope.mp4"]
         assert_eq!(show, vec!["ep2.mp4", "ep10.mp4"]);
         assert!(c.movies[2].files.is_empty());
         assert_eq!(c.warnings.len(), 3, "{:?}", c.warnings); // bad id, not found, nothing to play
-        assert_eq!(c.settings.dictionary, "ARUCO_4X4_1000");
+        assert_eq!(c.settings.dictionary, "ARUCO_4X4_50");
         assert_eq!(c.settings.end_screen_timeout, 0);
         fs::remove_dir_all(&dir).unwrap();
     }
