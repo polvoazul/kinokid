@@ -15,7 +15,7 @@ self.onmessage = (e) => {
   try {
     if (m.type === "init") {
       det = ArucoDetect.create(
-        { AR, ArucoDicts, Sanitize },
+        { AR, CV, ArucoDicts, Sanitize },
         { dictionary: m.dictionary, maxHamming: m.maxHamming, cleanUp: !!m.cleanUp },
         (f) => importScripts(BASE + "dictionaries/" + f),
       );

@@ -8,6 +8,7 @@
 //     --seg N            only spin N
 //     --dictionary NAME  --clean-up  --max-hamming N   override detection settings
 //     --tracker '{...}'  CardTracker options as JSON, e.g. '{"squareOnlyMs":4000}'
+//     --detect '{...}'   detector tuning as JSON: {kernel, C}
 //
 // Frames are JPEGs of the detector's input, so detection replays very nearly, not bit for bit.
 
@@ -15,7 +16,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
-import { ArucoDicts, ArucoDetect, Sanitize } from "../tests/load-public.js";
+import { ArucoDicts, ArucoDetect, Sanitize, CV } from "../tests/load-public.js";
 import { CardTracker } from "../src/tracker.js";
 
 const require = createRequire(import.meta.url);
@@ -32,6 +33,7 @@ const { values: opt, positionals } = parseArgs({
     "clean-up": { type: "boolean" },
     "max-hamming": { type: "string" },
     tracker: { type: "string" },
+    detect: { type: "string" },
   },
 });
 const dir = positionals[0];
@@ -55,12 +57,10 @@ function detectorFor(info) {
   const dictionary = opt.dictionary || info.dictionary;
   const cleanUp = opt["clean-up"] || info.cleanUp;
   const maxHamming = opt["max-hamming"] != null ? Number(opt["max-hamming"]) : null;
-  const key = `${dictionary}|${cleanUp}|${maxHamming}`;
-  if (!detectors.has(key)) {
-    const load = (f) => require(`js-aruco2/src/dictionaries/${f}`);
-    detectors.set(key, ArucoDetect.create({ AR, ArucoDicts, Sanitize }, { dictionary, cleanUp, maxHamming }, load));
-  }
-  return detectors.get(key);
+  // one detector per spin: calibration is per lock
+  const load = (f) => require(`js-aruco2/src/dictionaries/${f}`);
+  const tune = opt.detect ? JSON.parse(opt.detect) : {};
+  return ArucoDetect.create({ AR, CV, ArucoDicts, Sanitize }, { dictionary, cleanUp, maxHamming, tune }, load);
 }
 
 const trackerOpts = opt.tracker ? JSON.parse(opt.tracker) : {};

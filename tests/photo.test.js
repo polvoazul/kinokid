@@ -1,14 +1,10 @@
 // Real-world photos of cards, run through the same detector and frame size as the app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { readFileSync, existsSync } from "node:fs";
 import jpeg from "jpeg-js";
-import { Sanitize } from "./load-public.js";
+import { appDetector } from "./load-public.js";
 
-const require = createRequire(import.meta.url);
-const { AR } = require("js-aruco2");
-require("js-aruco2/src/dictionaries/aruco_4x4_1000.js");
 
 const DETECT_WIDTH = 640; // same as src/detector.js
 
@@ -32,10 +28,8 @@ function downscale(img, width) {
 
 function detectIds(url, { cleanUp }) {
   const raw = jpeg.decode(readFileSync(url), { useTArray: true, maxMemoryUsageInMB: 1024 });
-  let img = downscale(raw, DETECT_WIDTH);
-  if (cleanUp) img = Sanitize.clean(img);
-  const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000", maxHammingDistance: 1 }); // as the worker sets it
-  return det.detect(img).map((m) => m.id);
+  const img = downscale(raw, DETECT_WIDTH);
+  return appDetector("ARUCO_4X4_50", { cleanUp }).detect(img).markers.map((m) => m.id);
 }
 
 // Same card: the versioned photo has the face scribbled out; the originals live in the
@@ -51,5 +45,9 @@ const PHOTOS = [
 for (const [name, url] of PHOTOS) {
   test(`hand-drawn card on yellow sticky note reads as id 1 with clean-up: ${name}`, { skip: !existsSync(url) && "not present" }, () => {
     assert.deepEqual(detectIds(url, { cleanUp: true }), [1]);
+  });
+  // the app's own threshold step (public/aruco-detect.js) no longer needs clean-up for these
+  test(`hand-drawn card reads as id 1 without clean-up: ${name}`, { skip: !existsSync(url) && "not present" }, () => {
+    assert.deepEqual(detectIds(url, { cleanUp: false }), [1]);
   });
 }
