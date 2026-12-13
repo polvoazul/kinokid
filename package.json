@@ -16,7 +16,7 @@
     "build:linux": "bash scripts/build-linux.sh"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "jpeg-js": "^0.4.4",
     "vite": "^8.4.2"
   },
