@@ -22,7 +22,7 @@ struct RawConfig {
     #[serde(default)]
     settings: Settings,
     #[serde(default)]
-    movies: BTreeMap<String, RawMovie>,
+    movies: RawMovies,
     #[serde(default)]
     playlists: BTreeMap<String, RawPlaylist>,
 }
@@ -80,8 +80,51 @@ struct RawMovie {
     files: Vec<String>,
     #[serde(default)]
     shuffle: bool,
+    /// Pause for the bathroom this far into the movie (3 s fade, then the toilet; Space continues
+    /// 10 s back). Overrides the `[movies]` default; 0 = no break for this movie.
+    #[serde(default, deserialize_with = "de_opt_duration")]
+    bathroom_break: Option<f64>,
+    #[serde(default, deserialize_with = "de_opt_duration")]
+    bathroom_break_length: Option<f64>,
     emoji: Option<String>,
     color: Option<String>,
+}
+
+/// The `[movies]` table: `[movies.N]` entries, plus defaults for all of them set directly in it
+/// (`bathroom_break`, `bathroom_break_length`).
+#[derive(Debug, Default)]
+struct RawMovies {
+    entries: BTreeMap<String, RawMovie>,
+    defaults: MovieDefaults,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MovieDefaults {
+    #[serde(default, deserialize_with = "de_opt_duration")]
+    bathroom_break: Option<f64>,
+    #[serde(default, deserialize_with = "de_opt_duration")]
+    bathroom_break_length: Option<f64>,
+}
+
+impl<'de> Deserialize<'de> for RawMovies {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let table = toml::Table::deserialize(d)?;
+        let (mut entries, mut defaults) = (BTreeMap::new(), toml::Table::new());
+        for (k, v) in table {
+            if v.is_table() {
+                let m: RawMovie = v.try_into().map_err(|e| D::Error::custom(format!("[movies.{k}]: {e}")))?;
+                entries.insert(k, m);
+            } else {
+                defaults.insert(k, v);
+            }
+        }
+        let defaults: MovieDefaults = toml::Value::Table(defaults)
+            .try_into()
+            .map_err(|e| D::Error::custom(format!("[movies]: {e}")))?;
+        Ok(RawMovies { entries, defaults })
+    }
 }
 
 /// A collection of short episodes: each card show plays a shuffled "session" of
@@ -128,7 +171,7 @@ pub struct Movie {
     pub session: Option<f64>,
     /// Playlists only: duration of each file in `files`, seconds (read from the MP4 header).
     pub durations: Option<Vec<f64>>,
-    /// Playlists only: (at, length) in seconds.
+    /// Where to pause for the bathroom: seconds into the movie or playlist session, and how long.
     pub bathroom_break: Option<BathroomBreak>,
     pub emoji: Option<String>,
     pub color: Option<String>,
@@ -208,7 +251,7 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
 
     // movies and playlists share one id space: the card's fiducial id
     let mut entries: Vec<(String, &str, Entry)> = Vec::new();
-    for (key, m) in &raw.movies {
+    for (key, m) in &raw.movies.entries {
         entries.push((key.clone(), "movies", Entry::Movie(m)));
     }
     for (key, p) in &raw.playlists {
@@ -279,7 +322,13 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
             durations,
             bathroom_break: match &e {
                 Entry::Playlist(p) => p.bathroom_break.map(|at| BathroomBreak { at, length: p.bathroom_break_length }),
-                Entry::Movie(_) => None,
+                Entry::Movie(m) => {
+                    let d = &raw.movies.defaults;
+                    m.bathroom_break.or(d.bathroom_break).filter(|&at| at > 0.0).map(|at| BathroomBreak {
+                        at,
+                        length: m.bathroom_break_length.or(d.bathroom_break_length).unwrap_or_else(default_break_length),
+                    })
+                }
             },
             emoji: emoji.clone(),
             color: color.clone(),
@@ -467,7 +516,7 @@ files = ["nope.mp4"]
     #[test]
     fn example_config_parses() {
         let raw: RawConfig = toml::from_str(EXAMPLE_CONFIG).unwrap();
-        assert_eq!(raw.movies.len(), 2);
+        assert_eq!(raw.movies.entries.len(), 2);
         assert_eq!(raw.settings.end_screen_timeout, 20);
     }
 
@@ -475,6 +524,10 @@ files = ["nope.mp4"]
     fn typos_are_errors() {
         assert!(toml::from_str::<RawConfig>("[settings]\nendscreen_seconds = 5").is_err());
         assert!(toml::from_str::<RawConfig>("[movies.1]\ntitle = \"A\"\nfiel = \"a.mp4\"").is_err());
+        let e = toml::from_str::<RawConfig>("[movies]\nbathroom_brake = \"40m\"").unwrap_err().to_string();
+        assert!(e.contains("[movies]") && e.contains("bathroom_brake"), "{e}");
+        let e = toml::from_str::<RawConfig>("[movies.7]\ntitle = \"A\"\nfiel = \"a.mp4\"").unwrap_err().to_string();
+        assert!(e.contains("[movies.7]") && e.contains("fiel"), "{e}");
     }
 
     #[test]
@@ -513,6 +566,24 @@ files = ["nope.mp4"]
         assert_eq!(pl.durations, Some(vec![1200.0, 1200.0]));
         assert_eq!(c.movies.iter().find(|m| m.id == 1).unwrap().session, None);
         assert_eq!(pl.bathroom_break, None);
+
+        fs::write(&cfg, "[movies.1]\ntitle = \"M\"\nfile = \"m.mp4\"\nbathroom_break = \"40m\"\n").unwrap();
+        let c = load(&cfg, Path::new("/h")).unwrap();
+        assert_eq!(c.movies[0].bathroom_break, Some(BathroomBreak { at: 2400.0, length: 90.0 }));
+
+        // [movies] defaults: apply to every movie, overridable, 0 turns it off; not to playlists
+        fs::write(
+            &cfg,
+            "[movies]\nbathroom_break = \"40m\"\nbathroom_break_length = \"1m\"\n\n\
+             [movies.1]\ntitle = \"A\"\nfile = \"m.mp4\"\n\n\
+             [movies.3]\ntitle = \"B\"\nfile = \"m.mp4\"\nbathroom_break = \"30m\"\n\n\
+             [movies.4]\ntitle = \"C\"\nfile = \"m.mp4\"\nbathroom_break = 0\n\n\
+             [playlists.2]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\n",
+        )
+        .unwrap();
+        let c = load(&cfg, Path::new("/h")).unwrap();
+        let bb = |id| c.movies.iter().find(|m| m.id == id).unwrap().bathroom_break.as_ref().map(|b| (b.at, b.length));
+        assert_eq!((bb(1), bb(2), bb(3), bb(4)), (Some((2400.0, 60.0)), None, Some((1800.0, 60.0)), None));
 
         fs::write(&cfg, "[playlists.2]\ntitle = \"TJ\"\nfiles = [\"tj/\"]\nbathroom_break = \"40m\"\n").unwrap();
         let c = load(&cfg, Path::new("/h")).unwrap();

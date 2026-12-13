@@ -343,7 +343,7 @@ body.show-cursor { cursor: default; }
   pointer-events: none;
   transition: opacity 0.6s;
 }
-#bathroom.show { opacity: 1; }
+#bathroom.show { opacity: 1; transition: opacity 3s ease-in; } /* BATHROOM_FADE_MS in player.js */
 
 #last-ep {
   position: absolute;

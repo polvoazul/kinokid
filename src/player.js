@@ -21,6 +21,9 @@ const store = {
   del: (k) => { try { localStorage.removeItem("mc:" + k); } catch {} },
 };
 
+const BATHROOM_FADE_MS = 3000; // keep in step with #bathroom's transition in styles.css
+const BATHROOM_REWIND = 10; // movies continue this many seconds before the break
+
 function fmt(t) {
   if (!isFinite(t)) return "0:00";
   t = Math.max(0, Math.floor(t));
@@ -206,34 +209,44 @@ export class Player {
   }
 
   /**
-   * Bathroom break between two episodes (playlists with `bathroom_break`): the toilet's
-   * tank fills for the configured length, flushes, then waits for Space. Once per session.
+   * Bathroom break (`bathroom_break` in the config): fades to the toilet over 3 s, whose tank
+   * fills for the configured length, flushes, then waits for Space. Playlists: between two
+   * episodes; movies: at the mark, and they continue 10 s back. The caller records it as shown.
    */
-  _bathroomBreak(before, then) {
-    // once per session, per break: recorded (and saved) as soon as it starts, so quitting
-    // in the middle or rewinding past it never brings it back
-    this.session.breaksShown = [...(this.session.breaksShown || []), before];
-    this._savePosition(true);
+  _bathroomBreak(then) {
     const fillMs = (this.movie.bathroomBreak?.length || 90) * 1000;
-    const c = this.bathroom;
-    this.inBreak = "filling";
+    const c = this.bathroom, v = this.video;
+    const vol0 = v.volume, playing = !v.paused && !v.ended;
+    this.inBreak = "fading";
     this._afterBathroom = then;
-    this.video.pause();
+    this._restoreVolume = vol0;
     this.root.classList.remove("show-progress");
-    c.classList.add("show");
+    c.classList.add("show"); // CSS fades it in over BATHROOM_FADE_MS
     this.onEvent("bathroom break", `${fillMs / 1000}s`);
-    this._bathroomMusic = playBathroomMusic(fillMs / 1000);
-    const t0 = performance.now();
+    const start = performance.now();
     const frame = (now) => {
       if (!this.inBreak) return;
+      const e = now - start;
+      if (this.inBreak === "fading") {
+        // the movie keeps going underneath, its sound fading out with it
+        if (playing) v.volume = vol0 * Math.max(0, 1 - e / BATHROOM_FADE_MS);
+        if (e >= BATHROOM_FADE_MS) {
+          v.pause();
+          v.volume = vol0;
+          this.inBreak = "filling";
+          this._bathroomMusic = playBathroomMusic(fillMs / 1000);
+        }
+      }
       const dpr = devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight;
       if (c.width !== W * dpr || c.height !== H * dpr) { c.width = W * dpr; c.height = H * dpr; }
       const g = c.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const phase = drawBathroom(g, W, H, now - t0, fillMs, now / 1000);
-      if (phase === "flushing" && this.inBreak === "filling") { this._bathroomMusic?.stop(); sfx.flush(); }
-      if (phase === "ready" && this.inBreak !== "ready") sfx.ready();
-      this.inBreak = phase;
+      const phase = drawBathroom(g, W, H, Math.max(0, e - BATHROOM_FADE_MS), fillMs, now / 1000);
+      if (this.inBreak !== "fading") {
+        if (phase === "flushing" && this.inBreak === "filling") { this._bathroomMusic?.stop(); sfx.flush(); }
+        if (phase === "ready" && this.inBreak !== "ready") sfx.ready();
+        this.inBreak = phase;
+      }
       this._bathroomRaf = requestAnimationFrame(frame);
     };
     this._bathroomRaf = requestAnimationFrame(frame);
@@ -245,11 +258,27 @@ export class Player {
     this._bathroomMusic?.stop();
     this.inBreak = false;
     this.bathroom.classList.remove("show");
-    this._savePosition(true);
     this.onEvent("bathroom break over");
     const then = this._afterBathroom;
     this._afterBathroom = null;
     if (this.active && then) then();
+    this._savePosition(true);
+  }
+
+  /** Movies: crossing the `bathroom_break` mark while playing (not by seeking) starts the break. */
+  _checkMovieBreak() {
+    const v = this.video, bb = this.movie?.bathroomBreak, t = v.currentTime;
+    const prev = this._lastT ?? t;
+    this._lastT = t;
+    if (this.session || !bb || this.inBreak || v.paused) return;
+    if (!(prev < bb.at && t >= bb.at && t - prev < 2)) return;
+    const key = `brk:${this.movie.id}`;
+    if (store.get(key, false)) return; // already had it this time through the movie
+    store.set(key, true); // burned as soon as it starts
+    this._bathroomBreak(() => {
+      v.currentTime = Math.max(0, v.currentTime - BATHROOM_REWIND);
+      v.play().catch(() => {});
+    });
   }
 
   /** Fun 6 s card before the last episode of a session, then play it. */
@@ -280,13 +309,15 @@ export class Player {
       this.startAt = 0;
       return;
     }
-    if (!this.settings.resume) return;
+    this._lastT = undefined;
     const item = this.items[this.index];
-    const pos = store.get(`pos:${item.path}`, 0);
+    const pos = this.settings.resume ? store.get(`pos:${item.path}`, 0) : 0;
     const d = this.video.duration;
     if (pos > 15 && (!isFinite(d) || pos < d - 30)) {
       this.video.currentTime = pos;
       this._center('⏩<div class="small">Continuing where you stopped</div>', 2200);
+    } else if (this.index === 0) {
+      store.del(`brk:${this.movie.id}`); // watching from the start: the break is back
     }
   }
 
@@ -308,6 +339,7 @@ export class Player {
   }
 
   _time() {
+    this._checkMovieBreak();
     this._savePosition();
     if (this.root.classList.contains("show-progress")) this._updateProgress();
   }
@@ -319,7 +351,13 @@ export class Player {
       if (next >= this.items.length) return this._finished();
       const go = () => { this.index = next; this._load(); };
       const lastEp = () => (next === this.items.length - 1 ? this._lastEpisodeBreak(go) : go());
-      if (next === this.breakIdx && !(this.session.breaksShown || []).includes(next)) this._bathroomBreak(next, lastEp);
+      if (next === this.breakIdx && !(this.session.breaksShown || []).includes(next)) {
+        // once per session, per break: recorded (and saved) as soon as it starts, so quitting
+        // in the middle or rewinding past it never brings it back
+        this.session.breaksShown = [...(this.session.breaksShown || []), next];
+        this._savePosition(true);
+        this._bathroomBreak(lastEp);
+      }
       else lastEp();
       return;
     }
@@ -335,6 +373,7 @@ export class Player {
   _finished() {
     const movie = this.movie;
     store.del(`idx:${movie.id}`);
+    store.del(`brk:${movie.id}`);
     this._teardown();
     this.onFinished && this.onFinished(movie);
   }
@@ -440,6 +479,7 @@ export class Player {
 
   _teardown() {
     this.active = false;
+    if (this.inBreak === "fading" && this._restoreVolume != null) this.video.volume = this._restoreVolume;
     this.inBreak = false;
     clearTimeout(this._breakT);
     cancelAnimationFrame(this._bathroomRaf);

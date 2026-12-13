@@ -18,10 +18,17 @@ countdown = true
 mirror_camera = true
 clean_up_frames = false        # true = extra image cleanup for hand-drawn cards
 
+# Defaults for every movie below: fade to a bathroom break 40 min in; the toilet fills
+# for bathroom_break_length, flushes, and Space continues 10 s back. Optional.
+[movies]
+bathroom_break = "40m"
+bathroom_break_length = "90s"  # default
+
 [movies.1]
 title = "My First Movie"
 poster = "posters/first.jpg"
 files = ["movies/first.mp4"]
+bathroom_break = "30m"         # this one earlier (0 = no break)
 emoji = "🚀"
 color = "#ff6b6b"
 
@@ -39,7 +46,7 @@ color = "#4ecdc4"
 title = "Tom and Jerry"
 files = ["tom_and_jerry/"]     # folders are expanded; each file's length is read from its header
 session = "1h"
-bathroom_break = "40m"         # optional: pause at the episode change nearest 40 min in
+bathroom_break = "40m"         # optional: pause at the episode change nearest 40 min in (once per session)
 bathroom_break_length = "90s"  # toilet fills for this long, flushes, then Space continues
 emoji = "🐱"
 color = "#4aa3ff"
