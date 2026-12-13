@@ -147,6 +147,8 @@ pub fn run() {
         .on_page_load(|_, p| println!("[kinokid] page {:?} {}", p.event(), p.url()))
         .setup(|_app| {
             println!("[kinokid] starting");
+            #[cfg(target_os = "macos")]
+            set_dock_icon();
             #[cfg(target_os = "linux")]
             if let Some(w) = _app.get_webview_window("main") {
                 enable_linux_camera(&w);
@@ -164,4 +166,18 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running Kinokid");
+}
+
+/// A bare binary shows the generic "exec" icon in the Dock; a bundled .app already has
+/// icon.icns, and setting it again there is harmless.
+#[cfg(target_os = "macos")]
+fn set_dock_icon() {
+    use objc2::{AnyThread, MainThreadMarker};
+    use objc2_app_kit::{NSApplication, NSImage};
+    use objc2_foundation::NSData;
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let data = NSData::with_bytes(include_bytes!("../icons/icon.png"));
+    if let Some(img) = NSImage::initWithData(NSImage::alloc(), &data) {
+        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(Some(&img)) };
+    }
 }

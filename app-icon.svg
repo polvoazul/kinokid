@@ -6,6 +6,8 @@
     </linearGradient>
     <clipPath id="clap"><rect x="0" y="0" width="660" height="150" rx="34"/></clipPath>
   </defs>
+  <!-- macOS icon grid: 824px tile centred in 1024 -->
+  <g transform="translate(512 512) scale(0.873) translate(-512 -512)">
   <rect x="40" y="40" width="944" height="944" rx="220" fill="url(#bg)"/>
 
   <!-- board -->
@@ -31,4 +33,5 @@
   <path d="M420 712 Q512 800 604 712" fill="none" stroke="#ffd23f" stroke-width="34" stroke-linecap="round"/>
   <circle cx="312" cy="700" r="34" fill="#ff5fa2" opacity="0.75"/>
   <circle cx="712" cy="700" r="34" fill="#ff5fa2" opacity="0.75"/>
+  </g>
 </svg>
