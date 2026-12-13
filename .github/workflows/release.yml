@@ -28,13 +28,13 @@ jobs:
           - name: windows-x64
             runner: windows-latest
             args: ""
-          # 22.04 keeps glibc old enough for the AppImage to run on most current distros.
+          # 22.04 keeps the glibc requirement low. No AppImage: .deb/.rpm only.
           - name: linux-x64
             runner: ubuntu-22.04
-            args: ""
+            args: --bundles deb,rpm
           - name: linux-arm64 # Raspberry Pi 4/5, 64-bit OS
             runner: ubuntu-22.04-arm
-            args: ""
+            args: --bundles deb,rpm
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     steps:
@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential file patchelf xdg-utils libfuse2 \
+            build-essential file patchelf xdg-utils \
             libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
             gstreamer1.0-libav gstreamer1.0-gl
@@ -74,7 +74,9 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Kinokid ${{ github.ref_name }}
-          releaseBody: See the assets below for your platform.
+          releaseBody: |
+            Download the one for your computer, at the top of the list: **Mac** (.dmg), **Windows** (-setup.exe) or **Linux** (.deb, Debian/Ubuntu).
+            Names starting with `_` are alternatives: Raspberry Pi / arm64, .rpm, .msi, and the macOS updater archive.
           releaseDraft: true
           args: ${{ matrix.args }}
 
@@ -93,7 +95,38 @@ jobs:
             src-tauri/target/**/release/bundle/**/*.dmg
             src-tauri/target/**/release/bundle/**/*.msi
             src-tauri/target/**/release/bundle/**/*-setup.exe
-            src-tauri/target/**/release/bundle/**/*.AppImage
             src-tauri/target/**/release/bundle/**/*.deb
             src-tauri/target/**/release/bundle/**/*.rpm
           if-no-files-found: error
+
+  # One flat, alphabetical asset list: the three main downloads get a platform prefix
+  # and sort first; alternatives start with `_`, which the release page sorts last
+  # (checked on the live page). GitHub strips `!` from asset names.
+  tidy-assets:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Rename release assets
+        run: |
+          set -euo pipefail
+          rel=$(gh api "repos/$REPO/releases" --jq '.[] | select(.tag_name == "${{ github.ref_name }}") | .id')
+          gh api "repos/$REPO/releases/$rel/assets" --paginate --jq '.[] | "\(.id) \(.name)"' |
+          while read -r id name; do
+            case "$name" in
+              Mac-*|Windows-*|Linux-*|_*) continue ;;  # already renamed (re-run)
+              *_universal.dmg)  new="Mac-$name" ;;
+              *-setup.exe)      new="Windows-$name" ;;
+              *_amd64.deb)      new="Linux-deb-$name" ;;
+              *.app.tar.gz)     new="_Mac-$name" ;;
+              *.msi)            new="_Windows-$name" ;;
+              *.deb)            new="_Linux-deb-$name" ;;
+              *.rpm)            new="_Linux-rpm-$name" ;;
+              *)                continue ;;
+            esac
+            # tauri-action sets the label (what the page shows) to the original name: rename both.
+            gh api -X PATCH "repos/$REPO/releases/assets/$id" -f name="$new" -f label="$new" --jq '"\(.name)"'
+          done
