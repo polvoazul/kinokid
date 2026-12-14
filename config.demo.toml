@@ -1,4 +1,4 @@
-# Kinokid demo config, written on the first run with three Felix the Cat cartoons
+# Kinokid demo config, written on the first run with three public-domain cartoons
 # (downloaded into samples/ next to this file). Replace them with your own movies:
 # config.example.toml in the Kinokid repo shows every option. Ctrl+R reloads.
 # Paths are relative to movies_dir (default: this file's folder). "~/" works.
@@ -16,22 +16,24 @@ resume = true                  # remember position / episode per movie
 end_screen_timeout = 20        # 0 = stay on "The End" until the password is typed
 end_screen_password = "pass"   # type it on "The End" to leave early (no on-screen feedback)
 
-# Felix the Cat cartoons by Pat Sullivan / Otto Messmer, public domain (silent, 1920s).
-# 240p copies from Wikimedia Commons, ~5 MB each, kept in the Kinokid repo's samples/.
+# Public-domain cartoons, re-encoded to 480p HEVC and kept in the Kinokid repo's samples/.
+# Steamboat Willie (1928), Walt Disney / Ub Iwerks (via the Internet Archive).
 [movies.1]
-title = "Felix in the Stone Age"
-files = ["samples/felix-the-stone-age-1922.webm"]
-emoji = "🦕"
+title = "Steamboat Willie"
+files = ["samples/steamboat-willie-1928.mp4"]
+emoji = "🚢"
 color = "#ffd23f"
 
+# Felix Goes A-Hunting (1923), Pat Sullivan / Otto Messmer (via Wikimedia Commons).
 [movies.2]
-title = "Felix Finds 'Em Fickle"
-files = ["samples/felix-finds-em-fickle-1924.webm"]
+title = "Felix Goes A-Hunting"
+files = ["samples/felix-goes-a-hunting-1923.mp4"]
 emoji = "🐱"
 color = "#3bceac"
 
+# Popeye the Sailor: Floor Flusher (1954), Famous Studios (via the Internet Archive).
 [movies.3]
-title = "Felix Goes A-Hunting"
-files = ["samples/felix-goes-a-hunting-1923.webm"]
-emoji = "🏹"
+title = "Popeye: Floor Flusher"
+files = ["samples/popeye-floor-flusher-1954.mp4"]
+emoji = "🛁"
 color = "#2bb5ff"

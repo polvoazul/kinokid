@@ -1,5 +1,5 @@
-//! First run at the default config path: write a demo config and download three short
-//! public-domain Felix the Cat cartoons (~16 MB) next to it, so a fresh install has something to play.
+//! First run at the default config path: write a demo config and download three
+//! public-domain cartoons next to it, so a fresh install has something to play.
 //!
 //! The download is retried on every load (Ctrl+R) while the config is still the untouched
 //! demo, so an offline first run fixes itself later; once the config is edited it's left alone.
@@ -8,18 +8,25 @@ use std::{fs, io, path::Path, time::Duration};
 
 pub const DEMO_CONFIG: &str = include_str!("../../config.demo.toml");
 
-/// The clips live in this repo's samples/ folder (copies of Wikimedia Commons' 240p
-/// transcodes), so the download depends only on GitHub.
-const RAW: &str = "https://raw.githubusercontent.com/polvoazul/kinokid/main/";
+/// The clips live in this repo's samples/ folder (480p HEVC re-encodes, see samples/README.md),
+/// so the download depends only on GitHub. Each build fetches from its own release tag, so
+/// later changes to samples/ on main can't break it; main is the fallback for untagged builds.
+const REPO: &str = "https://raw.githubusercontent.com/polvoazul/kinokid/";
+const TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+
+/// Where to try fetching `file` from, in order.
+fn urls(file: &str) -> [String; 2] {
+    [format!("{REPO}{TAG}/{file}"), format!("{REPO}main/{file}")]
+}
 
 /// Repo paths, and also where they go relative to the config, as DEMO_CONFIG names them.
 pub const SAMPLES: &[&str] = &[
-    "samples/felix-the-stone-age-1922.webm",
-    "samples/felix-finds-em-fickle-1924.webm",
-    "samples/felix-goes-a-hunting-1923.webm",
+    "samples/steamboat-willie-1928.mp4",
+    "samples/felix-goes-a-hunting-1923.mp4",
+    "samples/popeye-floor-flusher-1954.mp4",
 ];
 
-/// Refuse anything bigger: the samples are ~5 MB each.
+/// Refuse anything bigger than this per sample.
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
 
 /// Writes the demo config if `config` doesn't exist, then fetches missing samples while it's
@@ -36,7 +43,7 @@ fn prepare_with(config: &Path, warnings: &mut Vec<String>, fetch: impl Fn(&str, 
             return;
         }
         warnings.push(format!(
-            "Created a demo config at {} with three sample clips. Edit it to add your movies, then press Ctrl+R.",
+            "Created a demo config at {} with three sample cartoons. Edit it to add your movies, then press Ctrl+R.",
             config.display()
         ));
     }
@@ -48,10 +55,19 @@ fn prepare_with(config: &Path, warnings: &mut Vec<String>, fetch: impl Fn(&str, 
         if dest.is_file() {
             continue;
         }
-        let url = format!("{RAW}{file}");
-        println!("[kinokid] downloading sample {url}");
-        if let Err(e) = fetch(&url, &dest) {
-            warnings.push(format!("couldn't download the sample {file}: {e} (Ctrl+R retries)"));
+        let mut err = String::new();
+        for url in urls(file) {
+            println!("[kinokid] downloading sample {url}");
+            match fetch(&url, &dest) {
+                Ok(()) => {
+                    err.clear();
+                    break;
+                }
+                Err(e) => err = e,
+            }
+        }
+        if !err.is_empty() {
+            warnings.push(format!("couldn't download the sample {file}: {err} (Ctrl+R retries)"));
         }
     }
 }
@@ -104,7 +120,10 @@ mod tests {
             fs::write(dest, b"x").map_err(|e| e.to_string())
         });
         assert_eq!(fs::read_to_string(&cfg).unwrap(), DEMO_CONFIG);
+        // one fetch per sample, from this version's tag
         assert_eq!(fetched.borrow().len(), SAMPLES.len());
+        let tag = format!("/kinokid/v{}/samples/", env!("CARGO_PKG_VERSION"));
+        assert!(fetched.borrow().iter().all(|u| u.contains(&tag)), "{:?}", fetched.borrow());
         assert_eq!(warnings.len(), 1, "{warnings:?}"); // just "created"
 
         // the demo config resolves every sample, with no warnings
@@ -135,7 +154,7 @@ mod tests {
             *calls.borrow_mut() += 1;
             Err("offline".into())
         });
-        assert_eq!(*calls.borrow(), SAMPLES.len(), "still the demo: retries");
+        assert_eq!(*calls.borrow(), 2 * SAMPLES.len(), "still the demo: retries, tag then main");
 
         fs::write(&cfg, format!("{DEMO_CONFIG}\n# edited\n")).unwrap();
         *calls.borrow_mut() = 0;
@@ -147,14 +166,21 @@ mod tests {
         fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// Hits the network (and needs the samples pushed): `cargo test -- --ignored samples_download`.
+    /// Hits the network, and needs this version tagged and pushed: `cargo test -- --ignored samples_download`.
+    #[test]
+    fn tag_first_then_main() {
+        let [tag, main] = urls("samples/x.mp4");
+        assert_eq!(tag, format!("https://raw.githubusercontent.com/polvoazul/kinokid/v{}/samples/x.mp4", env!("CARGO_PKG_VERSION")));
+        assert_eq!(main, "https://raw.githubusercontent.com/polvoazul/kinokid/main/samples/x.mp4");
+    }
+
     #[test]
     #[ignore]
     fn samples_download() {
         let dir = tmp("net");
         for file in SAMPLES {
             let dest = dir.join(file);
-            download(&format!("{RAW}{file}"), &dest).unwrap();
+            download(&urls(file)[0], &dest).unwrap(); // the tag: run after the release is tagged
             // byte-identical to the repo copy
             let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(file);
             assert!(fs::read(&dest).unwrap() == fs::read(repo).unwrap(), "{file} differs");
