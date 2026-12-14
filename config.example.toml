@@ -17,6 +17,7 @@ end_screen_timeout = 20        # 0 = stay on "The End" until the password is typ
 end_screen_password = "pass"   # type it on "The End" to leave early (no on-screen feedback)
 countdown = true
 mirror_camera = true
+# linux_camera_device = "/dev/video0"  # opt into native Linux capture (requires raw VGA)
 clean_up_frames = false        # true = extra image cleanup for hand-drawn cards
 
 # Defaults for every movie below: fade to a bathroom break 40 min in; the toilet fills

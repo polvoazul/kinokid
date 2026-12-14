@@ -149,17 +149,25 @@ function onMarkers(markers, w, h, squares = []) {
   selector.drawMarkers(markers, w, h, { squares, locked });
 }
 
+function showCameraFailure(error) {
+  if (error?.name === "AbortError") return;
+  log("camera failed", error?.name || "", error?.message || String(error));
+  selector.setStream(null);
+  const why = error?.name === "NotAllowedError"
+    ? "Camera permission was denied."
+    : `Can't use the camera (${esc(error?.message || error)}).`;
+  selector.cameraProblem(`${why} <small>Grown-ups: Ctrl+H for help · type a card number + Enter</small>`);
+}
+
 async function startCamera() {
   try {
-    const stream = await detector.startCamera();
+    const nativeDevice = inTauri && config.settings.linuxCameraDevice;
+    const stream = await detector.startCamera(nativeDevice, showCameraFailure);
     selector.setStream(stream);
     selector.cameraOk();
-    log("camera ok", stream.getVideoTracks()[0]?.label || "");
-  } catch (e) {
-    log("camera failed", String(e && e.name), String(e && e.message));
-    selector.setStream(null);
-    const why = e && e.name === "NotAllowedError" ? "Camera permission was denied." : `Can't open the camera (${esc(e.name || e)}).`;
-    selector.cameraProblem(`${why} <small>Grown-ups: Ctrl+H for help · type a card number + Enter</small>`);
+    log("camera ok", nativeDevice ? `native V4L2 ${nativeDevice}` : stream.getVideoTracks()[0]?.label || "");
+  } catch (error) {
+    showCameraFailure(error);
   }
 }
 

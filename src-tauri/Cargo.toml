@@ -20,6 +20,8 @@ toml = "1.2.3"
 # Linux: WebKitGTK ships with camera (media stream) disabled; we flip it on.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "3"
+gstreamer = "0.22"
+gstreamer-app = "0.22"
 
 [profile.release]
 codegen-units = 1

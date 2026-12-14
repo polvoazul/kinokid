@@ -1,5 +1,7 @@
 mod config;
 mod media;
+#[cfg(target_os = "linux")]
+mod linux_camera;
 mod stream;
 
 use std::{path::PathBuf, process::Command, sync::Mutex};
@@ -24,6 +26,12 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
     let args: Vec<String> = std::env::args().skip(1).collect();
     let path = config::config_path(&home, &args);
     let mut loaded = config::load(&path, &home)?;
+    #[cfg(target_os = "linux")]
+    app.state::<linux_camera::Camera>().configure(loaded.settings.linux_camera_device.clone());
+    #[cfg(not(target_os = "linux"))]
+    {
+        loaded.settings.linux_camera_device = None;
+    }
     loaded.debug_sim = std::env::var("KINOKID_SIM").ok().and_then(|s| s.trim().parse().ok());
     loaded.debug_record = start_recording(&state)?.map(|p| p.to_string_lossy().into_owned());
     println!(
@@ -181,7 +189,10 @@ fn enable_linux_camera(window: &tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     use tauri::webview::{PermissionKind, PermissionResponse};
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let builder = builder.manage(linux_camera::Camera::default());
+    builder
         .manage(AppState::default())
         .manage(stream::Library::default())
         .register_asynchronous_uri_scheme_protocol("movie", |ctx, request, responder| {
@@ -214,7 +225,13 @@ pub fn run() {
             save_session,
             clear_session,
             record_frame,
-            record_log
+            record_log,
+            #[cfg(target_os = "linux")]
+            linux_camera::native_camera_start,
+            #[cfg(target_os = "linux")]
+            linux_camera::native_camera_frame,
+            #[cfg(target_os = "linux")]
+            linux_camera::native_camera_stop
         ])
         .run(tauri::generate_context!())
         .expect("error while running Kinokid");

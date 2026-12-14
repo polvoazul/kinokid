@@ -1,6 +1,8 @@
 // Frame source (camera or simulated card) -> ArUco worker -> onMarkers(markers, w, h, squares).
 // The worker is the only ArUco-specific piece; swap it to change fiducial systems.
 
+import { openNativeCamera } from "./native-camera.js";
+
 const MAX_FPS = 20;
 
 export class Detector {
@@ -18,6 +20,7 @@ export class Detector {
     this.gctx = this.grab.getContext("2d", { willReadFrequently: true });
     this.lastMs = 0;
     this.sim = null;
+    this.nativeCamera = null;
   }
 
   init() {
@@ -45,8 +48,26 @@ export class Detector {
     });
   }
 
-  async startCamera() {
+  async startCamera(nativeDevice, onCameraError = this.onError) {
     this.stop();
+    if (nativeDevice) {
+      const controller = new AbortController();
+      this.nativeCamera = controller;
+      const { canvas, stream } = await openNativeCamera(controller.signal, (error) => {
+        if (this.nativeCamera === controller) {
+          this.stop();
+          onCameraError(error);
+        }
+      });
+      if (controller.signal.aborted) {
+        stream.getTracks().forEach((track) => track.stop());
+        controller.signal.throwIfAborted();
+      }
+      this.stream = stream;
+      this.source = canvas;
+      this._start();
+      return stream;
+    }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
@@ -106,6 +127,8 @@ export class Detector {
   }
 
   stop() {
+    this.nativeCamera?.abort();
+    this.nativeCamera = null;
     this.running = false;
     clearTimeout(this._timer);
     if (this.sim) cancelAnimationFrame(this.sim.raf);

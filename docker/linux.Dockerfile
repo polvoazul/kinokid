@@ -21,3 +21,7 @@ RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-too
 # linuxdeploy (used for the AppImage) is itself an AppImage; there is no FUSE in Docker.
 ENV APPIMAGE_EXTRACT_AND_RUN=1
 WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+    && rm -rf /var/lib/apt/lists/*

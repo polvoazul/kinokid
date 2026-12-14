@@ -50,6 +50,8 @@ pub struct Settings {
     pub end_screen_password: String,
     pub countdown: bool,
     pub mirror_camera: bool,
+    /// Opt into native V4L2 capture on Linux (for example, "/dev/video0").
+    pub linux_camera_device: Option<String>,
     /// Binarise camera frames before detection (public/sanitize.js). Helps hand-drawn
     /// cards; printed cards read fine either way.
     pub clean_up_frames: bool,
@@ -68,6 +70,7 @@ impl Default for Settings {
             end_screen_password: "pass".into(),
             countdown: true,
             mirror_camera: true,
+            linux_camera_device: None,
             clean_up_frames: false,
         }
     }
