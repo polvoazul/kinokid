@@ -1,6 +1,6 @@
 [package]
 name = "kinokid"
-version = "0.2.1"
+version = "0.2.2"
 description = "Pick a movie by showing a card to the camera"
 edition = "2021"
 
