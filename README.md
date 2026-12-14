@@ -15,7 +15,7 @@ npm install
 npm run tauri dev
 ```
 
-On the first run the app creates `~/Kinokid/config.toml` from [config.example.toml](config.example.toml) and opens the grown-up panel. Put movies and posters in `~/Kinokid/`, edit the config, then press **Ctrl+R**.
+On the first run the app creates `~/Kinokid/config.toml` from [config.demo.toml](config.demo.toml) and downloads three public-domain Felix the Cat cartoons (~16 MB, from this repo's [samples/](samples)) into `~/Kinokid/samples/`, on cards 1–3, so there's something to play right away. If the download fails (offline), **Ctrl+R** retries it as long as the demo config is unedited. Put movies and posters in `~/Kinokid/`, edit the config ([config.example.toml](config.example.toml) shows every option), then press **Ctrl+R**. A config path given on the command line that doesn't exist yet gets the example instead, with no downloads.
 
 ### Config
 

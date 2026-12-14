@@ -1,5 +1,6 @@
 mod config;
 mod media;
+mod samples;
 #[cfg(target_os = "linux")]
 mod linux_camera;
 mod stream;
@@ -20,12 +21,19 @@ fn home(app: &AppHandle) -> Result<PathBuf, String> {
 
 /// Reads the config, resolves all paths, and lets the webview stream those files
 /// through the asset protocol (scope is widened only to what the config names).
-#[tauri::command]
+// async: the first-run sample download must not block the main (UI) thread
+#[tauri::command(async)]
 fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedConfig, String> {
     let home = home(&app)?;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let path = config::config_path(&home, &args);
+    // only the default ~/Kinokid/config.toml gets the demo; an explicit path keeps the example
+    let mut first_run = Vec::new();
+    if config::config_path(&home, &[]) == path {
+        samples::prepare(&path, &mut first_run);
+    }
     let mut loaded = config::load(&path, &home)?;
+    loaded.warnings.splice(0..0, first_run);
     #[cfg(target_os = "linux")]
     app.state::<linux_camera::Camera>().configure(loaded.settings.linux_camera_bypass_webview.clone());
     #[cfg(not(target_os = "linux"))]

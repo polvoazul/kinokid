@@ -1,0 +1,37 @@
+# Kinokid demo config, written on the first run with three Felix the Cat cartoons
+# (downloaded into samples/ next to this file). Replace them with your own movies:
+# config.example.toml in the Kinokid repo shows every option. Ctrl+R reloads.
+# Paths are relative to movies_dir (default: this file's folder). "~/" works.
+# `files` can list video files and/or folders; a folder plays all its videos
+# in name order (ep2 before ep10), like a playlist.
+
+movies_dir = "."
+
+[settings]
+title = "Kinokid"              # big title on the card screen (e.g. "Helio's Kinokid")
+dictionary = "ARUCO_4X4_50"    # ids 0-49; ARUCO_4X4_100/250/1000 for more cards (same ids, more misreads)
+spin_turns = 0.5               # card turns to start the movie (the poster always shows one full turn)
+fullscreen = true
+resume = true                  # remember position / episode per movie
+end_screen_timeout = 20        # 0 = stay on "The End" until the password is typed
+end_screen_password = "pass"   # type it on "The End" to leave early (no on-screen feedback)
+
+# Felix the Cat cartoons by Pat Sullivan / Otto Messmer, public domain (silent, 1920s).
+# 240p copies from Wikimedia Commons, ~5 MB each, kept in the Kinokid repo's samples/.
+[movies.1]
+title = "Felix in the Stone Age"
+files = ["samples/felix-the-stone-age-1922.webm"]
+emoji = "🦕"
+color = "#ffd23f"
+
+[movies.2]
+title = "Felix Finds 'Em Fickle"
+files = ["samples/felix-finds-em-fickle-1924.webm"]
+emoji = "🐱"
+color = "#3bceac"
+
+[movies.3]
+title = "Felix Goes A-Hunting"
+files = ["samples/felix-goes-a-hunting-1923.webm"]
+emoji = "🏹"
+color = "#2bb5ff"
