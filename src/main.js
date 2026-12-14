@@ -161,11 +161,14 @@ function showCameraFailure(error) {
 
 async function startCamera() {
   try {
-    const nativeDevice = inTauri && config.settings.linuxCameraDevice;
+    const nativeDevice = inTauri && config.settings.linuxCameraBypassWebview;
     const stream = await detector.startCamera(nativeDevice, showCameraFailure);
     selector.setStream(stream);
     selector.cameraOk();
-    log("camera ok", nativeDevice ? `native V4L2 ${nativeDevice}` : stream.getVideoTracks()[0]?.label || "");
+    const native = nativeDevice && detector.nativeStarted;
+    log("camera ok", native
+      ? `native V4L2 ${native.device} (${native.format}, opened in ${native.ms} ms, setting "${nativeDevice}")`
+      : stream.getVideoTracks()[0]?.label || "");
   } catch (error) {
     showCameraFailure(error);
   }

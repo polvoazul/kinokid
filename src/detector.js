@@ -53,7 +53,7 @@ export class Detector {
     if (nativeDevice) {
       const controller = new AbortController();
       this.nativeCamera = controller;
-      const { canvas, stream } = await openNativeCamera(controller.signal, (error) => {
+      const { canvas, stream, started } = await openNativeCamera(controller.signal, (error) => {
         if (this.nativeCamera === controller) {
           this.stop();
           onCameraError(error);
@@ -65,6 +65,7 @@ export class Detector {
       }
       this.stream = stream;
       this.source = canvas;
+      this.nativeStarted = started;
       this._start();
       return stream;
     }

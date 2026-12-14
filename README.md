@@ -47,7 +47,7 @@ emoji = "🐶"
 | `shuffle` | Shuffle the playlist each time |
 | `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_50` (card ids 0–49). `ARUCO_4X4_100`/`250`/`1000` allow more cards with the same ids, as in OpenCV `DICT_4X4_*`, but their codes are closer together, so a smudged card is likelier to read as another one. |
 | `settings.spin_turns` | Card turns needed to launch (default `0.5`). The poster animation always does one full turn. |
-| `settings.linux_camera_device` | Optional Linux V4L2 camera, e.g. `"/dev/video0"`. Captures 640×480, as MJPEG when the camera offers it, else raw. Omit to use the webview camera. |
+| `settings.linux_camera_bypass_webview` | **Experimental**, Linux only: for old Linux hardware where the camera doesn't work through the webview; it can sometimes make it work. Reads the camera directly instead. `"auto"` uses the first camera that delivers 640×480; or name one, e.g. `"/dev/video0"` or a stable `/dev/v4l/by-id/…` path. Captures MJPEG when the camera offers it, else raw. Omit to use the webview camera. |
 | `settings.resume` | Remember position and episode per movie (default `true`) |
 | `settings.end_screen_timeout` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
 | `settings.end_screen_password` | Typed on "The End" to leave early. Silent: nothing on screen shows the keys. Default `pass`. |

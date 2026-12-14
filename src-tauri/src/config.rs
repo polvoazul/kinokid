@@ -50,8 +50,10 @@ pub struct Settings {
     pub end_screen_password: String,
     pub countdown: bool,
     pub mirror_camera: bool,
-    /// Opt into native V4L2 capture on Linux (for example, "/dev/video0").
-    pub linux_camera_device: Option<String>,
+    /// Experimental, Linux only: for old hardware where the camera doesn't work through
+    /// WebKitGTK; capturing it natively can sometimes make it work. "auto" picks the
+    /// first camera that delivers 640x480; a path ("/dev/video0", "/dev/v4l/by-id/...") names one.
+    pub linux_camera_bypass_webview: Option<String>,
     /// Binarise camera frames before detection (public/sanitize.js). Helps hand-drawn
     /// cards; printed cards read fine either way.
     pub clean_up_frames: bool,
@@ -70,7 +72,7 @@ impl Default for Settings {
             end_screen_password: "pass".into(),
             countdown: true,
             mirror_camera: true,
-            linux_camera_device: None,
+            linux_camera_bypass_webview: None,
             clean_up_frames: false,
         }
     }

@@ -27,10 +27,10 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
     let path = config::config_path(&home, &args);
     let mut loaded = config::load(&path, &home)?;
     #[cfg(target_os = "linux")]
-    app.state::<linux_camera::Camera>().configure(loaded.settings.linux_camera_device.clone());
+    app.state::<linux_camera::Camera>().configure(loaded.settings.linux_camera_bypass_webview.clone());
     #[cfg(not(target_os = "linux"))]
     {
-        loaded.settings.linux_camera_device = None;
+        loaded.settings.linux_camera_bypass_webview = None;
     }
     loaded.debug_sim = std::env::var("KINOKID_SIM").ok().and_then(|s| s.trim().parse().ok());
     loaded.debug_record = start_recording(&state)?.map(|p| p.to_string_lossy().into_owned());

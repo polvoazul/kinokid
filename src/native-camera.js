@@ -10,7 +10,9 @@ export async function openNativeCamera(signal, onError) {
     return invoke("native_camera_start");
   });
   pendingStart = starting.catch(() => {});
-  const id = await starting;
+  // {id, device, format, ms}: which camera "auto" picked, and how long opening it took.
+  const started = await starting;
+  const { id } = started;
   let stopping;
   const stop = () => stopping ??= invoke("native_camera_stop", { id }).catch(console.error);
   signal.addEventListener("abort", stop, { once: true });
@@ -56,7 +58,7 @@ export async function openNativeCamera(signal, onError) {
       }
     };
     void update();
-    return { canvas, stream };
+    return { canvas, stream, started };
   } catch (error) {
     await stop();
     throw error;
