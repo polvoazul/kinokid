@@ -13,9 +13,9 @@ def main():
     native_arch = {"x86_64": "amd64", "aarch64": "arm64", "arm64": "arm64"}.get(platform.machine(), "amd64")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arch", default=native_arch, choices=("amd64", "arm64"))
-    parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 1, 3))
+    parser.add_argument("--jobs", type=int, help="parallel rustc jobs (default: one per CPU)")
     args = parser.parse_args()
-    if args.jobs < 1:
+    if args.jobs is not None and args.jobs < 1:
         parser.error("--jobs must be positive")
 
     arch = args.arch
@@ -34,7 +34,8 @@ def main():
         "-v", f"kinokid-cargo-{arch}:/usr/local/cargo/registry",
         "-v", f"kinokid-npm-{arch}:/root/.npm",
         "-e", f"HOST_UID={os.getuid()}", "-e", f"HOST_GID={os.getgid()}",
-        "-e", f"CARGO_BUILD_JOBS={args.jobs}", "-e", "CARGO_PROFILE_DEV_DEBUG=1",
+        *(["-e", f"CARGO_BUILD_JOBS={args.jobs}"] if args.jobs else []),
+        "-e", "CARGO_PROFILE_DEV_DEBUG=1",
         image, "bash", "-euo", "pipefail", "-c", """
             tar -C /source --exclude=./.git --exclude=./node_modules \
               --exclude=./dist --exclude=./demo --exclude=./release \

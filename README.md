@@ -47,7 +47,7 @@ emoji = "🐶"
 | `shuffle` | Shuffle the playlist each time |
 | `settings.dictionary` | ArUco dictionary. Default `ARUCO_4X4_50` (card ids 0–49). `ARUCO_4X4_100`/`250`/`1000` allow more cards with the same ids, as in OpenCV `DICT_4X4_*`, but their codes are closer together, so a smudged card is likelier to read as another one. |
 | `settings.spin_turns` | Card turns needed to launch (default `0.5`). The poster animation always does one full turn. |
-| `settings.linux_camera_device` | Optional Linux V4L2 camera, e.g. `"/dev/video0"`. Uses 640×480 raw capture. Omit to use the webview camera. |
+| `settings.linux_camera_device` | Optional Linux V4L2 camera, e.g. `"/dev/video0"`. Captures 640×480, as MJPEG when the camera offers it, else raw. Omit to use the webview camera. |
 | `settings.resume` | Remember position and episode per movie (default `true`) |
 | `settings.end_screen_timeout` | How long "The End" stays up: seconds, or `"90s"` / `"5m"` / `"1h"`. `0` = until the password is typed (handy for "one movie, then bed"). |
 | `settings.end_screen_password` | Typed on "The End" to leave early. Silent: nothing on screen shows the keys. Default `pass`. |
@@ -81,8 +81,8 @@ Press **Ctrl+P**: the app writes `cards.html` next to the config and opens it in
 
 ```bash
 scripts/build-linux.sh          # amd64 laptop -> release/linux-amd64/*.AppImage, *.deb
-./scripts/docker-compile.py     # debug binary -> src-tauri/target/docker/amd64/kinokid
 scripts/build-linux.sh arm64    # Raspberry Pi (64-bit OS)
+./scripts/docker-compile.py     # debug binary only (no bundle) -> src-tauri/target/docker/<arch>/kinokid
 ```
 
 The AppImage is built with `bundleMediaFramework`, which copies the GStreamer plugins from the build image, including `gstreamer1.0-libav` for H.264, so videos play without installing anything. The `.deb` depends on those packages instead. On Apple Silicon the amd64 build runs under emulation and is slow the first time. Later builds reuse the cached Docker volumes.

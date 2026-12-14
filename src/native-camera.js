@@ -21,10 +21,20 @@ export async function openNativeCamera(signal, onError) {
     canvas.height = 480;
     const ctx = canvas.getContext("2d");
 
+    // Cameras sometimes send a corrupt MJPEG frame (often the first few): skip those,
+    // and only give up when they keep coming.
+    let badFrames = 0;
     const drawNext = async () => {
       const jpeg = await invoke("native_camera_frame", { id });
       signal.throwIfAborted();
-      const bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(new Blob([jpeg], { type: "image/jpeg" }));
+        badFrames = 0;
+      } catch (error) {
+        if (++badFrames > 10) throw error;
+        return;
+      }
       try {
         signal.throwIfAborted();
         ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
