@@ -44,6 +44,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
+          # The runner image ships libunwind-14-dev, which conflicts with the libunwind-dev
+          # that libgstreamer1.0-dev needs.
+          sudo apt-get remove -y libunwind-14-dev || true
           sudo apt-get install -y --no-install-recommends \
             build-essential file patchelf xdg-utils \
             libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
