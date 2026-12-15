@@ -1,0 +1,11 @@
+{
+  "build": {
+    "beforeDevCommand": "node scripts/build-movie-plugin.mjs && npm run dev",
+    "beforeBuildCommand": "node scripts/build-movie-plugin.mjs && npm run build"
+  },
+  "bundle": {
+    "resources": {
+      "../gst-movie/target/release/libgstkinokidmovie.so": "gstreamer-1.0/libgstkinokidmovie.so"
+    }
+  }
+}

@@ -82,10 +82,11 @@ Press **Ctrl+P**: the app writes `cards.html` next to the config and opens it in
 ```bash
 scripts/build-linux.sh          # amd64 laptop -> release/linux-amd64/*.AppImage, *.deb
 scripts/build-linux.sh arm64    # Raspberry Pi (64-bit OS)
-./scripts/docker-compile.py     # debug binary only (no bundle) -> src-tauri/target/docker/<arch>/kinokid
+./scripts/docker-compile.py     # debug binary and plugin -> src-tauri/target/docker/<arch>/
+./src-tauri/target/docker/amd64/kinokid
 ```
 
-The AppImage is built with `bundleMediaFramework`, which copies the GStreamer plugins from the build image, including `gstreamer1.0-libav` for H.264, so videos play without installing anything. The `.deb` depends on those packages instead. On Apple Silicon the amd64 build runs under emulation and is slow the first time. Later builds reuse the cached Docker volumes.
+Keep the `gstreamer-1.0` directory beside the debug binary. It contains the source plugin that opens `movie://` URLs and serves configured files without changing them on disk. Linux packages include the plugin. The AppImage also bundles the system GStreamer plugins, including `gstreamer1.0-libav` for H.264 and H.265. The `.deb` depends on those system packages instead. On Apple Silicon the amd64 build runs under emulation and is slow the first time. Later builds reuse the cached Docker volumes.
 
 ## Development
 

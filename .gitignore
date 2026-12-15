@@ -4,6 +4,7 @@ release/
 public/vendor/
 public/demo/*.mp4
 src-tauri/target/
+/gst-movie/target/
 src-tauri/gen/schemas/
 .DS_Store
 /demo/

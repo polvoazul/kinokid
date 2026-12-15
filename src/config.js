@@ -19,7 +19,7 @@ const DEFAULT_SETTINGS = {
 };
 
 const toUrl = (p) => (inTauri ? convertFileSrc(p) : p);
-// videos stream through our own movie:// protocol (src-tauri/src/stream.rs), which also fixes hev1-tagged HEVC
+// The movie:// source fixes HEVC tags in transit, via GStreamer on Linux and Tauri elsewhere.
 const toVideoUrl = (p) => (inTauri ? convertFileSrc(p, "movie") : p);
 
 export async function loadConfig() {

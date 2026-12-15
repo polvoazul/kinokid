@@ -3,6 +3,9 @@ mod media;
 mod samples;
 #[cfg(target_os = "linux")]
 mod linux_camera;
+#[cfg(target_os = "linux")]
+mod linux_movies;
+#[cfg(any(not(target_os = "linux"), test))]
 mod stream;
 
 use std::{path::PathBuf, process::Command, sync::Mutex};
@@ -59,7 +62,11 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
             let _ = scope.allow_file(f);
         }
     }
-    app.state::<stream::Library>().allow(loaded.movies.iter().flat_map(|m| m.files.iter().map(PathBuf::from)));
+    let movies = loaded.movies.iter().flat_map(|m| m.files.iter());
+    #[cfg(target_os = "linux")]
+    app.state::<linux_movies::MovieManifest>().replace(movies)?;
+    #[cfg(not(target_os = "linux"))]
+    app.state::<stream::Library>().allow(movies.map(PathBuf::from));
     *state.config_path.lock().unwrap() = Some(path);
     Ok(loaded)
 }
@@ -199,14 +206,18 @@ pub fn run() {
     use tauri::webview::{PermissionKind, PermissionResponse};
     let builder = tauri::Builder::default();
     #[cfg(target_os = "linux")]
-    let builder = builder.manage(linux_camera::Camera::default());
-    builder
-        .manage(AppState::default())
+    let builder = builder
+        .manage(linux_camera::Camera::default())
+        .manage(linux_movies::MovieManifest::configure().expect("prepare Linux movie source"));
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder
         .manage(stream::Library::default())
         .register_asynchronous_uri_scheme_protocol("movie", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             std::thread::spawn(move || responder.respond(app.state::<stream::Library>().handle(&request)));
-        })
+        });
+    builder
+        .manage(AppState::default())
         // Only our own UI is ever loaded: grant the camera without a webview prompt
         // (the OS-level camera permission still applies on macOS).
         .on_permission_request(|_, kind| match kind {

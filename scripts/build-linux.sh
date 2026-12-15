@@ -17,6 +17,7 @@ docker run --rm --platform "linux/$ARCH" \
   -v "$PWD":/app \
   -v "kinokid-node-modules-$ARCH":/app/node_modules \
   -v "kinokid-target-$ARCH":/app/src-tauri/target \
+  -v "kinokid-movie-target-$ARCH":/app/gst-movie/target \
   -v "kinokid-cargo-$ARCH":/usr/local/cargo/registry \
   "$IMAGE" bash -euo pipefail -c "
     npm ci --no-audit --no-fund

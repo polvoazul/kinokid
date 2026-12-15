@@ -34,16 +34,22 @@ pub fn mp4_duration(path: &Path) -> Result<f64, String> {
 /// Apple's players refuse HEVC tagged `hev1` but play the same stream tagged `hvc1`;
 /// the parameter sets are in the `hvcC` box either way, so swapping those 4 bytes
 /// while serving the file is enough (see `patch_tags`). Empty for anything else.
+#[cfg(any(not(target_os = "linux"), test))]
 pub fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
     let mut f = File::open(path).map_err(|e| format!("can't open: {e}"))?;
+    hev1_offsets_in(&mut f)
+}
+
+#[cfg_attr(target_os = "linux", allow(dead_code))] // Also compiled into the Linux GStreamer plugin.
+pub fn hev1_offsets_in(f: &mut File) -> Result<Vec<u64>, String> {
     let len = f.metadata().map_err(|e| e.to_string())?.len();
-    let Some(moov) = find_box(&mut f, 0, len, b"moov")? else { return Ok(vec![]) };
+    let Some(moov) = find_box(f, 0, len, b"moov")? else { return Ok(vec![]) };
     let mut out = vec![];
-    for trak in children(&mut f, moov.0, moov.1, b"trak")? {
-        let Some(mdia) = find_box(&mut f, trak.0, trak.1, b"mdia")? else { continue };
-        let Some(minf) = find_box(&mut f, mdia.0, mdia.1, b"minf")? else { continue };
-        let Some(stbl) = find_box(&mut f, minf.0, minf.1, b"stbl")? else { continue };
-        let Some(stsd) = find_box(&mut f, stbl.0, stbl.1, b"stsd")? else { continue };
+    for trak in children(f, moov.0, moov.1, b"trak")? {
+        let Some(mdia) = find_box(f, trak.0, trak.1, b"mdia")? else { continue };
+        let Some(minf) = find_box(f, mdia.0, mdia.1, b"minf")? else { continue };
+        let Some(stbl) = find_box(f, minf.0, minf.1, b"stbl")? else { continue };
+        let Some(stsd) = find_box(f, stbl.0, stbl.1, b"stsd")? else { continue };
         // stsd payload: version/flags(4) entry_count(4), then sample entries (size, type, ...)
         let mut pos = stsd.0 + 8;
         while pos + 8 <= stsd.1 {
@@ -51,11 +57,11 @@ pub fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
             let mut h = [0u8; 8];
             f.read_exact(&mut h).map_err(|e| e.to_string())?;
             let size = u32::from_be_bytes(h[0..4].try_into().unwrap()) as u64;
+            if size < 8 || size > stsd.1 - pos {
+                break;
+            }
             if &h[4..8] == b"hev1" {
                 out.push(pos + 4);
-            }
-            if size < 8 {
-                break;
             }
             pos += size;
         }
@@ -65,6 +71,7 @@ pub fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
 
 /// Rewrites any `hev1` tag that falls inside `buf` (which holds the file from `buf_start`) to `hvc1`,
 /// including a tag cut off at either edge of the buffer.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub fn patch_tags(buf: &mut [u8], buf_start: u64, tags: &[u64]) {
     for &tag in tags {
         for (i, &b) in b"hvc1".iter().enumerate() {
@@ -77,6 +84,7 @@ pub fn patch_tags(buf: &mut [u8], buf_start: u64, tags: &[u64]) {
 }
 
 /// All child boxes of `kind` within [start, end).
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn children(f: &mut File, start: u64, end: u64, kind: &[u8; 4]) -> Result<Vec<(u64, u64)>, String> {
     let mut out = vec![];
     let mut pos = start;
@@ -104,7 +112,7 @@ fn find_box(f: &mut File, start: u64, end: u64, kind: &[u8; 4]) -> Result<Option
         } else if size == 0 {
             size = end - pos; // box runs to the end
         }
-        if size < header || pos + size > end {
+        if size < header || size > end - pos {
             return Err("damaged MP4 header".into());
         }
         if &h[4..8] == kind {
