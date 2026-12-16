@@ -79,7 +79,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Kinokid ${{ github.ref_name }}
           releaseBody: |
-            Download the one for your computer, at the top of the list: **Mac** (.dmg), **Windows** (-setup.exe) or **Linux** (.deb, Debian/Ubuntu).
+            Download the one for your computer, at the top of the list: **Mac** (.dmg), **Windows** (-setup.exe) or **Linux** (.deb, Ubuntu 26.04 or newer).
             Names starting with `_` are alternatives: Raspberry Pi / arm64, .rpm, .msi, and the macOS updater archive.
           releaseDraft: true
           args: ${{ matrix.args }}
