@@ -201,6 +201,10 @@ pub struct LoadedConfig {
     pub debug_sim: Option<u32>,
     /// Set from KINOKID_RECORD=<folder>: the session folder camera frames are saved into.
     pub debug_record: Option<String>,
+    /// Set from KINOKID_SELFTEST: play every file, write a report and quit.
+    pub debug_selftest: bool,
+    /// Video URLs are this + the encoded path (stream.rs).
+    pub video_base: String,
     pub config_path: String,
     pub movies_dir: String,
     pub settings: Settings,
@@ -350,6 +354,8 @@ pub fn load(path: &Path, home: &Path) -> Result<LoadedConfig, String> {
     Ok(LoadedConfig {
         debug_sim: None,
         debug_record: None,
+        debug_selftest: false,
+        video_base: String::new(),
         config_path: path.to_string_lossy().into_owned(),
         movies_dir: movies_dir.to_string_lossy().into_owned(),
         settings: raw.settings,

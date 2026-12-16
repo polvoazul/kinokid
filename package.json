@@ -11,7 +11,6 @@
     "build": "vite build && node -e \"require('fs').rmSync('dist/demo',{recursive:true,force:true})\"",
     "test": "node --test tests/ && npm run test:rust",
     "test:js": "node --test tests/",
-    "pretest:rust": "node scripts/build-movie-plugin.mjs",
     "test:rust": "cd src-tauri && CARGO_TARGET_DIR=target/test cargo test",
     "tauri": "tauri",
     "build:linux": "bash scripts/build-linux.sh"

@@ -30,8 +30,7 @@ def main():
     subprocess.run([
         "docker", "run", "--rm", "--platform", target_platform,
         "-v", f"{root}:/source:ro", "-v", f"{output}:/out",
-        "-v", f"kinokid-debug-target-{arch}:/app/src-tauri/target",
-        "-v", f"kinokid-movie-target-{arch}:/app/gst-movie/target",
+        "-v", f"kinokid-debug-target-26.04-{arch}:/app/src-tauri/target",
         "-v", f"kinokid-cargo-{arch}:/usr/local/cargo/registry",
         "-v", f"kinokid-npm-{arch}:/root/.npm",
         "-e", f"HOST_UID={os.getuid()}", "-e", f"HOST_GID={os.getgid()}",
@@ -40,13 +39,10 @@ def main():
         image, "bash", "-euo", "pipefail", "-c", """
             tar -C /source --exclude=./.git --exclude=./node_modules \
               --exclude=./dist --exclude=./demo --exclude=./release \
-              --exclude=./src-tauri/target --exclude=./gst-movie/target --exclude=./public/vendor -cf - . \
+              --exclude=./src-tauri/target --exclude=./public/vendor -cf - . \
               | tar -C /app -xf -
             npm ci --prefer-offline --no-audit --no-fund
             npx tauri build --debug --no-bundle -- --locked
-            install -d -o "$HOST_UID" -g "$HOST_GID" /out/gstreamer-1.0
-            install -o "$HOST_UID" -g "$HOST_GID" -m 0755 \
-              gst-movie/target/release/libgstkinokidmovie.so /out/gstreamer-1.0/
             temporary=$(mktemp /out/.kinokid.XXXXXX)
             trap 'rm -f "$temporary"' EXIT
             install -o "$HOST_UID" -g "$HOST_GID" -m 0755 src-tauri/target/debug/kinokid "$temporary"

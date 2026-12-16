@@ -29,27 +29,48 @@ pub fn mp4_duration(path: &Path) -> Result<f64, String> {
     Ok(duration / timescale)
 }
 
-/// File offsets of every `hev1` sample-entry tag (moov/trak/mdia/minf/stbl/stsd).
-///
-/// Apple's players refuse HEVC tagged `hev1` but play the same stream tagged `hvc1`;
-/// the parameter sets are in the `hvcC` box either way, so swapping those 4 bytes
-/// while serving the file is enough (see `patch_tags`). Empty for anything else.
-#[cfg(any(not(target_os = "linux"), test))]
-pub fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
-    let mut f = File::open(path).map_err(|e| format!("can't open: {e}"))?;
-    hev1_offsets_in(&mut f)
+/// Bytes to overwrite while serving a file, for players that are picky about how it is labelled.
+/// Same length in, same length out: nothing else in the file moves.
+#[derive(Debug, PartialEq)]
+pub struct Patch {
+    pub at: u64,
+    pub bytes: &'static [u8],
 }
 
-#[cfg_attr(target_os = "linux", allow(dead_code))] // Also compiled into the Linux GStreamer plugin.
-pub fn hev1_offsets_in(f: &mut File) -> Result<Vec<u64>, String> {
+/// Everything to fix in `path` on the way to the player. New fixes go here.
+pub fn fixes(path: &Path) -> Vec<Patch> {
+    // Apple's players refuse HEVC tagged `hev1` but play the same stream tagged `hvc1`;
+    // the parameter sets are in the `hvcC` box either way.
+    let hev1 = hev1_tag_offsets(path).unwrap_or_default();
+    if !hev1.is_empty() {
+        println!("[kinokid] {} is tagged hev1: serving it as hvc1", path.display());
+    }
+    hev1.into_iter().map(|at| Patch { at, bytes: b"hvc1" }).collect()
+}
+
+/// Applies the patches that fall inside `buf` (which holds the file from `buf_start`),
+/// including one cut off at either edge of the buffer.
+pub fn apply(patches: &[Patch], buf: &mut [u8], buf_start: u64) {
+    for p in patches {
+        for (at, &b) in (p.at..).zip(p.bytes) {
+            if let Some(i) = at.checked_sub(buf_start).filter(|&i| i < buf.len() as u64) {
+                buf[i as usize] = b;
+            }
+        }
+    }
+}
+
+/// File offsets of every `hev1` sample-entry tag (moov/trak/mdia/minf/stbl/stsd). Empty for anything else.
+fn hev1_tag_offsets(path: &Path) -> Result<Vec<u64>, String> {
+    let mut f = File::open(path).map_err(|e| format!("can't open: {e}"))?;
     let len = f.metadata().map_err(|e| e.to_string())?.len();
-    let Some(moov) = find_box(f, 0, len, b"moov")? else { return Ok(vec![]) };
+    let Some(moov) = find_box(&mut f, 0, len, b"moov")? else { return Ok(vec![]) };
     let mut out = vec![];
-    for trak in children(f, moov.0, moov.1, b"trak")? {
-        let Some(mdia) = find_box(f, trak.0, trak.1, b"mdia")? else { continue };
-        let Some(minf) = find_box(f, mdia.0, mdia.1, b"minf")? else { continue };
-        let Some(stbl) = find_box(f, minf.0, minf.1, b"stbl")? else { continue };
-        let Some(stsd) = find_box(f, stbl.0, stbl.1, b"stsd")? else { continue };
+    for trak in children(&mut f, moov.0, moov.1, b"trak")? {
+        let Some(mdia) = find_box(&mut f, trak.0, trak.1, b"mdia")? else { continue };
+        let Some(minf) = find_box(&mut f, mdia.0, mdia.1, b"minf")? else { continue };
+        let Some(stbl) = find_box(&mut f, minf.0, minf.1, b"stbl")? else { continue };
+        let Some(stsd) = find_box(&mut f, stbl.0, stbl.1, b"stsd")? else { continue };
         // stsd payload: version/flags(4) entry_count(4), then sample entries (size, type, ...)
         let mut pos = stsd.0 + 8;
         while pos + 8 <= stsd.1 {
@@ -57,11 +78,11 @@ pub fn hev1_offsets_in(f: &mut File) -> Result<Vec<u64>, String> {
             let mut h = [0u8; 8];
             f.read_exact(&mut h).map_err(|e| e.to_string())?;
             let size = u32::from_be_bytes(h[0..4].try_into().unwrap()) as u64;
-            if size < 8 || size > stsd.1 - pos {
-                break;
-            }
             if &h[4..8] == b"hev1" {
                 out.push(pos + 4);
+            }
+            if size < 8 {
+                break;
             }
             pos += size;
         }
@@ -69,22 +90,7 @@ pub fn hev1_offsets_in(f: &mut File) -> Result<Vec<u64>, String> {
     Ok(out)
 }
 
-/// Rewrites any `hev1` tag that falls inside `buf` (which holds the file from `buf_start`) to `hvc1`,
-/// including a tag cut off at either edge of the buffer.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub fn patch_tags(buf: &mut [u8], buf_start: u64, tags: &[u64]) {
-    for &tag in tags {
-        for (i, &b) in b"hvc1".iter().enumerate() {
-            let at = tag + i as u64;
-            if at >= buf_start && at < buf_start + buf.len() as u64 {
-                buf[(at - buf_start) as usize] = b;
-            }
-        }
-    }
-}
-
 /// All child boxes of `kind` within [start, end).
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn children(f: &mut File, start: u64, end: u64, kind: &[u8; 4]) -> Result<Vec<(u64, u64)>, String> {
     let mut out = vec![];
     let mut pos = start;
@@ -194,20 +200,20 @@ pub mod tests {
     fn finds_hev1_tags_and_patches_them_across_chunk_edges() {
         let bytes = fake_av(b"hev1");
         let p = write("hev1.mp4", &bytes);
-        let tags = hev1_tag_offsets(&p).unwrap();
-        assert_eq!(tags.len(), 1);
-        let at = tags[0] as usize;
+        let found = fixes(&p);
+        assert_eq!(found.len(), 1);
+        let at = found[0].at as usize;
         assert_eq!(&bytes[at..at + 4], b"hev1");
         // whole file, then a range that cuts the tag in half, then one that misses it
         let mut all = bytes.clone();
-        patch_tags(&mut all, 0, &tags);
+        apply(&found, &mut all, 0);
         assert_eq!(&all[at..at + 4], b"hvc1");
         assert_eq!(all.iter().zip(&bytes).filter(|(a, b)| a != b).count(), 2, "only e→v, 1→c change");
         let mut half = bytes[at + 2..at + 10].to_vec();
-        patch_tags(&mut half, (at + 2) as u64, &tags);
+        apply(&found, &mut half, (at + 2) as u64);
         assert_eq!(&half[..2], b"c1");
         let mut miss = bytes[..at].to_vec();
-        patch_tags(&mut miss, 0, &tags);
+        apply(&found, &mut miss, 0);
         assert_eq!(miss, bytes[..at]);
     }
 

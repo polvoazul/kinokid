@@ -3,9 +3,6 @@ mod media;
 mod samples;
 #[cfg(target_os = "linux")]
 mod linux_camera;
-#[cfg(target_os = "linux")]
-mod linux_movies;
-#[cfg(any(not(target_os = "linux"), test))]
 mod stream;
 
 use std::{path::PathBuf, process::Command, sync::Mutex};
@@ -44,6 +41,7 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
         loaded.settings.linux_camera_bypass_webview = None;
     }
     loaded.debug_sim = std::env::var("KINOKID_SIM").ok().and_then(|s| s.trim().parse().ok());
+    loaded.debug_selftest = selftest_report().is_some();
     loaded.debug_record = start_recording(&state)?.map(|p| p.to_string_lossy().into_owned());
     println!(
         "[kinokid] config {} · {} movies · {} warnings",
@@ -55,18 +53,16 @@ fn load_config(app: AppHandle, state: State<AppState>) -> Result<config::LoadedC
         println!("[kinokid]   warning: {w}");
     }
 
-    // posters go through asset://, videos through movie:// (stream.rs)
+    // posters go through asset://, videos over local HTTP (stream.rs)
     let scope = app.asset_protocol_scope();
     for m in &loaded.movies {
         for f in m.poster.iter() {
             let _ = scope.allow_file(f);
         }
     }
-    let movies = loaded.movies.iter().flat_map(|m| m.files.iter());
-    #[cfg(target_os = "linux")]
-    app.state::<linux_movies::MovieManifest>().replace(movies)?;
-    #[cfg(not(target_os = "linux"))]
-    app.state::<stream::Library>().allow(movies.map(PathBuf::from));
+    let library = app.state::<stream::Library>();
+    library.allow(loaded.movies.iter().flat_map(|m| m.files.iter().map(PathBuf::from)));
+    loaded.video_base = library.base().to_string();
     *state.config_path.lock().unwrap() = Some(path);
     Ok(loaded)
 }
@@ -177,6 +173,19 @@ fn record_log(lines: String, state: State<AppState>) -> Result<(), String> {
     f.write_all(lines.as_bytes()).map_err(|e| e.to_string())
 }
 
+/// KINOKID_SELFTEST=<report.json>: the UI plays every configured file, reports and quits (src/selftest.js).
+fn selftest_report() -> Option<PathBuf> {
+    std::env::var_os("KINOKID_SELFTEST").filter(|s| !s.is_empty()).map(PathBuf::from)
+}
+
+#[tauri::command]
+fn selftest_done(app: AppHandle, report: String) -> Result<(), String> {
+    let path = selftest_report().ok_or("not a self-test (set KINOKID_SELFTEST)")?;
+    std::fs::write(&path, report).map_err(|e| format!("can't write {}: {e}", path.display()))?;
+    app.exit(0);
+    Ok(())
+}
+
 #[tauri::command]
 fn ui_log(msg: String) {
     println!("[ui] {msg}");
@@ -206,18 +215,10 @@ pub fn run() {
     use tauri::webview::{PermissionKind, PermissionResponse};
     let builder = tauri::Builder::default();
     #[cfg(target_os = "linux")]
-    let builder = builder
-        .manage(linux_camera::Camera::default())
-        .manage(linux_movies::MovieManifest::configure().expect("prepare Linux movie source"));
-    #[cfg(not(target_os = "linux"))]
-    let builder = builder
-        .manage(stream::Library::default())
-        .register_asynchronous_uri_scheme_protocol("movie", |ctx, request, responder| {
-            let app = ctx.app_handle().clone();
-            std::thread::spawn(move || responder.respond(app.state::<stream::Library>().handle(&request)));
-        });
+    let builder = builder.manage(linux_camera::Camera::default());
     builder
         .manage(AppState::default())
+        .manage(stream::Library::start().expect("can't open a local port for videos"))
         // Only our own UI is ever loaded: grant the camera without a webview prompt
         // (the OS-level camera permission still applies on macOS).
         .on_permission_request(|_, kind| match kind {
@@ -233,6 +234,13 @@ pub fn run() {
             if let Some(w) = _app.get_webview_window("main") {
                 enable_linux_camera(&w);
             }
+            if selftest_report().is_some() {
+                // webviews stop decoding the picture of a window that is covered
+                if let Some(w) = _app.get_webview_window("main") {
+                    let _ = w.set_always_on_top(true);
+                    let _ = w.set_visible_on_all_workspaces(true);
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -240,6 +248,7 @@ pub fn run() {
             save_cards,
             open_config_folder,
             ui_log,
+            selftest_done,
             load_session,
             save_session,
             clear_session,
