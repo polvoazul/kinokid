@@ -28,7 +28,10 @@ clips.push(["big-sample.mp4", join(here, "../../samples/felix-goes-a-hunting-192
 const work = mkdtempSync(join(tmpdir(), "kinokid-playback-"));
 const movies = join(work, "Vídeos #1 100% [kid's]");
 mkdirSync(movies);
-const chosen = clips.filter(([name]) => !only || name.includes(only));
+// Apple only decodes AV1 in hardware (M3 or newer), which GitHub's Macs don't have: the clip
+// loads, then fails with "Media failed to decode". It plays on a newer Mac, so only skip it there.
+const skipped = process.env.GITHUB_ACTIONS && platform === "macos" ? ["av1-aac.mp4"] : [];
+const chosen = clips.filter(([name]) => !skipped.includes(name) && (!only || name.includes(only)));
 for (const [name, src] of chosen) copyFileSync(src, join(movies, name));
 const config = join(movies, "config.toml");
 writeFileSync(config, "[settings]\nfullscreen = false\n\n" + chosen
@@ -55,6 +58,7 @@ if (!finished) {
 }
 
 console.log(`${platform} · ${userAgent}\n`);
+for (const name of skipped) console.log(`skip            ${name}`);
 let bad = 0;
 for (const [name] of chosen) {
   const r = results[name] || { error: "not in the report (config warning?)" };
