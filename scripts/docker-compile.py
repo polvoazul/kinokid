@@ -30,7 +30,7 @@ def main():
     subprocess.run([
         "docker", "run", "--rm", "--platform", target_platform,
         "-v", f"{root}:/source:ro", "-v", f"{output}:/out",
-        "-v", f"kinokid-debug-target-{arch}:/app/src-tauri/target",
+        "-v", f"kinokid-debug-target-26.04-{arch}:/app/src-tauri/target",
         "-v", f"kinokid-cargo-{arch}:/usr/local/cargo/registry",
         "-v", f"kinokid-npm-{arch}:/root/.npm",
         "-e", f"HOST_UID={os.getuid()}", "-e", f"HOST_GID={os.getgid()}",

@@ -13,10 +13,13 @@ docker buildx build --platform "linux/$ARCH" -f docker/linux.Dockerfile -t "$IMA
 
 # node_modules and target/ live in named volumes: the host (macOS) copies have
 # native binaries for the wrong OS, and keeping them makes rebuilds incremental.
+# dist/ and public/vendor/ are generated: throwaway volumes, because files Node copies onto
+# a Docker Desktop share can come back unreadable ("Permission denied").
 docker run --rm --platform "linux/$ARCH" \
   -v "$PWD":/app \
   -v "kinokid-node-modules-$ARCH":/app/node_modules \
-  -v "kinokid-target-$ARCH":/app/src-tauri/target \
+  -v "kinokid-target-26.04-$ARCH":/app/src-tauri/target \
+  -v /app/dist -v /app/public/vendor \
   -v "kinokid-cargo-$ARCH":/usr/local/cargo/registry \
   "$IMAGE" bash -euo pipefail -c "
     npm ci --no-audit --no-fund

@@ -1,0 +1,4 @@
+{
+  "linux": { "unsupported": [] },
+  "macos": { "unsupported": ["h264-aac.mkv", "h264-dts.mkv", "hevc-ac3.mkv"] }
+}

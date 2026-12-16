@@ -47,6 +47,7 @@ async function boot() {
   } catch (e) {
     return fatal(`Couldn't load the config: ${e}`);
   }
+  if (config.debugSelftest) return (await import("./selftest.js")).selftest(config.movies);
   applyConfig();
   // once per launch: a config reload must not restart numbering and overwrite frames
   recorder = new Recorder(config.debugRecord);

@@ -79,6 +79,8 @@ Press **Ctrl+P**: the app writes `cards.html` next to the config and opens it in
 
 ## Linux build (Docker)
 
+Supported: the latest Ubuntu LTS (26.04), or a distribution at least as new.
+
 ```bash
 scripts/build-linux.sh          # amd64 laptop -> release/linux-amd64/*.AppImage, *.deb
 scripts/build-linux.sh arm64    # Raspberry Pi (64-bit OS)
@@ -101,6 +103,20 @@ KINOKID_SIM=2 npm run tauri dev -- -- /tmp/kinokid-demo/config.toml
 ```
 
 UI events (`card found`, `launch`, `playing`, `can't play …`) are printed to the app's stdout, plus one `tracking #N: … id, … square, … missed` line per card with how it was followed.
+
+### Video playback
+
+Videos reach the webview over HTTP from a server inside the app (`src-tauri/src/stream.rs`): loopback only, a random token in the URL, and only files named by the config. Small labelling problems are fixed on the way out, without touching the file: see `fixes` in `src-tauri/src/media.rs`. What can be decoded is up to the system: GStreamer on Linux, AVFoundation on macOS (no MKV).
+
+`tests/playback` plays short clips in the real app and compares with `expected.json`. Release tags run it on macOS and Linux. Keep the window visible on macOS: a covered window doesn't decode the picture.
+
+```bash
+npx tauri build --debug --bundles app
+node tests/playback/run.mjs src-tauri/target/debug/bundle/macos/Kinokid.app/Contents/MacOS/kinokid
+
+scripts/test-linux.sh release/linux-arm64/*.deb     # in Docker: a .deb, .AppImage or bare binary
+tests/playback/make-clips.sh                        # only to change the clips (needs ffmpeg)
+```
 
 ### Card tracking
 

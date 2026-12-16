@@ -19,14 +19,14 @@ const DEFAULT_SETTINGS = {
 };
 
 const toUrl = (p) => (inTauri ? convertFileSrc(p) : p);
-// videos stream through our own movie:// protocol (src-tauri/src/stream.rs), which also fixes hev1-tagged HEVC
-const toVideoUrl = (p) => (inTauri ? convertFileSrc(p, "movie") : p);
 
 export async function loadConfig() {
   const raw = inTauri
     ? await invoke("load_config")
     : await (await fetch("demo/config.json", { cache: "no-store" })).json();
   const settings = { ...DEFAULT_SETTINGS, ...(raw.settings || {}) };
+  // videos come from the app's own local HTTP server (src-tauri/src/stream.rs)
+  const toVideoUrl = (p) => (inTauri ? raw.videoBase + encodeURIComponent(p) : p);
   const movies = (raw.movies || []).map((m) => ({
     ...m,
     files: m.files || [],

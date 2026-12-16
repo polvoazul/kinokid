@@ -1,6 +1,6 @@
 # Build environment for the Linux bundles (AppImage + .deb).
-# Ubuntu 22.04 keeps glibc old enough for the AppImage to run on most current distros.
-FROM ubuntu:22.04
+# Only the latest Ubuntu LTS is supported: what is built here needs its glibc or newer.
+FROM ubuntu:26.04
 
 ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
